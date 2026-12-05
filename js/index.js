@@ -6,6 +6,9 @@ window.mountPortorioHome = () => {
   const engine = window.portorioAudio;
   let disposeCollection = () => { };
   const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // Desktop split view; keep in sync with the matching query in css/index.css.
+  const splitView = window.matchMedia("(min-width: 1100px) and (min-height: 560px)");
+  let onRecordShown = () => { };
   const year = document.getElementById("year");
   if (year) year.textContent = new Date().getFullYear();
   const navbar = document.getElementById("navbar");
@@ -294,19 +297,27 @@ window.mountPortorioHome = () => {
       document.getElementById("playing-title").textContent = entry.title;
       document.getElementById("notes-jump").href = `#${id}`;
       surface.setAttribute("aria-label", `${entry.title} vinyl`);
+      // Split view: the new liner notes start at the top, hidden by their fade-in.
+      if (initialized && splitView.matches) room.scrollTop = 0;
       active = id;
       engine.select(id);
       controller.reset();
+      onRecordShown();
       if (restoreFocus) entry.panel.querySelector("h2").focus({ preventScroll: true });
     }
 
     function sleevePosition(id, extracted = false) {
-      const artwork = records.get(id).sleeve.querySelector(".sleeve-art");
-      const target = artwork.getBoundingClientRect();
+      const sleeve = records.get(id).sleeve;
+      const artwork = sleeve.querySelector(".sleeve-art");
+      // The artwork's layout box, ignoring its hover tilt: the tilted bounding
+      // box pokes past the gallery edge on the first and last sleeves, which
+      // used to read as "scrolled out of view" and skip the flight entirely.
+      const box = sleeve.getBoundingClientRect();
+      const target = { left: box.left + artwork.offsetLeft, top: box.top + artwork.offsetTop, width: artwork.offsetWidth, height: artwork.offsetHeight };
       const gallery = document.getElementById("sleeve-list").getBoundingClientRect();
       // A sleeve outside the scrollable gallery cannot receive a visible record.
       // Use a short lift/fade instead of sending it beyond the page boundary.
-      if (target.left < gallery.left || target.right > gallery.right) {
+      if (target.left < gallery.left - 1 || target.left + target.width > gallery.right + 1) {
         return "translateY(-12px) scale(.94)";
       }
       // offset dimensions remain independent of the animation transform.
@@ -315,6 +326,9 @@ window.mountPortorioHome = () => {
       const x = target.left + target.width / 2 - (deck.left + recordMotion.offsetLeft + width / 2);
       const y = target.top + target.height / 2 - (deck.top + recordMotion.offsetTop + width / 2);
       const scale = target.width / width * .88;
+      // Header sleeves open downward, toward the deck, to the same spot as the
+      // hover peek (css/index.css); column sleeves open sideways.
+      if (splitView.matches) return `translate(${x}px, ${y + (extracted ? target.height * .41 : 0)}px) scale(${scale})`;
       const direction = x < 0 ? 1 : -1;
       return `translate(${x + (extracted ? direction * target.width * .65 : 0)}px, ${y}px) scale(${scale})`;
     }
@@ -329,10 +343,33 @@ window.mountPortorioHome = () => {
 
     async function animateRecord(keyframes, duration) {
       if (skipTransition || motionPreference.matches || document.hidden || !recordMotion.animate) return;
-      animation = recordMotion.animate(keyframes, { duration, easing: "cubic-bezier(.22,.7,.25,1)", fill: "forwards" });
+      // Split view: the room scrolls, so it clips anything leaving it. Fly an inert
+      // copy over the page instead, so the record can reach the header sleeves.
+      // It lives in the header's layer just under the sleeve art, so it slides
+      // in and out from behind the sleeve exactly like the hover peek.
+      let ghost = null;
+      if (splitView.matches) {
+        const box = recordMotion.getBoundingClientRect();
+        ghost = recordMotion.cloneNode(true);
+        ghost.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+        ghost.removeAttribute("id");
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.inert = true;
+        Object.assign(ghost.style, { position: "fixed", left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, zIndex: "-1", pointerEvents: "none" });
+        navbar.append(ghost);
+        recordMotion.style.visibility = "hidden";
+      }
+      // The long header-to-deck trip eases in and out; a front-loaded curve
+      // covers most of it in the first frames and reads as a jump.
+      const easing = ghost ? "cubic-bezier(.45,0,.2,1)" : "cubic-bezier(.22,.7,.25,1)";
+      animation = (ghost || recordMotion).animate(keyframes, { duration, easing, fill: "forwards" });
       try { await animation.finished; } catch { /* Cancellation still commits the requested content. */ }
       animation.cancel();
       animation = null;
+      if (ghost) {
+        ghost.remove();
+        recordMotion.style.visibility = "";
+      }
     }
 
     function focusNotes(id) {
@@ -348,29 +385,37 @@ window.mountPortorioHome = () => {
         // Only the latest pending request survives. There is one physical record.
         while (!disposed && requested.id !== active) {
           skipTransition = motionPreference.matches || document.hidden;
+          // Header sleeves: a longer trip, and the record tucks in behind the
+          // sleeve art instead of fading, so it stays solid the whole way.
+          const header = splitView.matches;
+          const tucked = header ? 1 : 0;
           setState("returning");
           await animateRecord([
             { transform: "none", opacity: 1 },
             { transform: "translateY(-10px) scale(1.025)", opacity: 1, offset: .2 },
             { transform: sleevePosition(active, true), opacity: 1, offset: .8 },
-            { transform: sleevePosition(active), opacity: 0 }
-          ], 230);
+            { transform: sleevePosition(active), opacity: tucked }
+          ], header ? 380 : 230);
           if (disposed) return;
           const next = requested.id;
+          // A record already peeking out of its sleeve is picked up from there.
+          const peeking = header && getComputedStyle(records.get(next).sleeve, "::before").transform !== "none";
           revealSleeve(next);
           showRecord(next);
           setState("extracting");
           const extracted = sleevePosition(next, true);
-          await animateRecord([
-            { transform: sleevePosition(next), opacity: 0 },
-            { transform: extracted, opacity: 1 }
-          ], 120);
+          if (!peeking) {
+            await animateRecord([
+              { transform: sleevePosition(next), opacity: tucked },
+              { transform: extracted, opacity: 1 }
+            ], header ? 200 : 120);
+          }
           setState("placing");
           await animateRecord([
             { transform: extracted, opacity: 1 },
-            { transform: "translateY(-5px) scale(1.02)", opacity: 1, offset: .8 },
+            { transform: "translateY(-5px) scale(1.02)", opacity: 1, offset: .85 },
             { transform: "none", opacity: 1 }
-          ], 260);
+          ], header ? 560 : 260);
         }
       } catch {
         // Core navigation also works if a browser cannot animate a record.
@@ -440,6 +485,58 @@ window.mountPortorioHome = () => {
     revealSleeve(active);
     document.body.classList.add("enhanced");
     document.getElementById("interaction-controls").hidden = false;
+  }
+
+  // Desktop split view: the sleeve collection moves into the header (the same
+  // nodes, so their listeners stay intact) with a readout naming the hovered or
+  // playing record, and a crimson line on the liner-notes divider shows how far
+  // the visitor has read.
+  function initializeSplitView() {
+    const room = document.getElementById("listening-room");
+    const notes = document.getElementById("liner-notes");
+    const slot = document.getElementById("header-sleeves");
+    const readout = document.getElementById("sleeve-readout");
+    const collection = room?.querySelector(".collection");
+    const progress = room?.querySelector(".read-progress");
+    if (!room || !notes || !slot || !readout || !collection || !progress) return;
+    const describe = (sleeve) => {
+      if (!sleeve) return;
+      const name = document.createElement("strong");
+      name.textContent = sleeve.querySelector(".sleeve-caption strong").textContent;
+      readout.replaceChildren(sleeve.querySelector(".sleeve-number").textContent, name);
+    };
+    const describeActive = () => describe(collection.querySelector(".sleeve[aria-current]"));
+    onRecordShown = describeActive;
+    listen(collection, "pointerover", (event) => describe(event.target.closest(".sleeve")));
+    listen(collection, "focusin", (event) => describe(event.target.closest(".sleeve")));
+    listen(collection, "pointerleave", describeActive);
+    listen(collection, "focusout", (event) => { if (!collection.contains(event.relatedTarget)) describeActive(); });
+    describeActive();
+    let frame = 0;
+    const paint = () => {
+      frame = 0;
+      const range = room.scrollHeight - room.clientHeight;
+      // Nothing left to scroll means everything has been read.
+      progress.style.transform = `scaleY(${range > 1 ? Math.min(1, room.scrollTop / range) : 1})`;
+    };
+    const schedule = () => { if (splitView.matches) frame ||= requestAnimationFrame(paint); };
+    const place = () => {
+      if (splitView.matches) slot.prepend(collection);
+      else room.prepend(collection);
+      slot.hidden = !splitView.matches;
+      schedule();
+    };
+    listen(room, "scroll", schedule, { passive: true });
+    listen(splitView, "change", place);
+    if (typeof ResizeObserver === "function") {
+      // Panel switches, late images, and window resizes all change the range.
+      const resize = new ResizeObserver(schedule);
+      resize.observe(room);
+      resize.observe(notes);
+      lifetime.signal.addEventListener("abort", () => resize.disconnect());
+    }
+    lifetime.signal.addEventListener("abort", () => cancelAnimationFrame(frame));
+    place();
   }
 
   function initializeSkills() {
@@ -603,6 +700,7 @@ window.mountPortorioHome = () => {
   }
 
   initializeCollection();
+  initializeSplitView();
   initializeSkills();
   initializeBusinessCard();
   return () => { lifetime.abort(); disposeCollection(); };

@@ -16,13 +16,13 @@
   <meta property="og:type" content="website">
   <title>PortoRio — The Developer's Discography</title>
   <link rel="icon" href="assets/record.svg" type="image/svg+xml">
-  <!-- Cache-busting: when you publish CSS/JS changes, change every ?v=20261125 on this page
+  <!-- Cache-busting: when you publish CSS/JS changes, change every ?v=20261205c on this page
        (and in detail_PJ.html / detail_exp.html) to a new value, e.g. today's date. -->
-  <link rel="stylesheet" href="css/theme.css?v=20261125">
-  <link rel="stylesheet" href="css/index.css?v=20261125">
-  <link rel="stylesheet" href="css/vinyl.css?v=20261125">
-  <link rel="stylesheet" href="css/playback.css?v=20261125">
-  <script src="js/app.js?v=20261125" defer></script>
+  <link rel="stylesheet" href="css/theme.css?v=20261205c">
+  <link rel="stylesheet" href="css/index.css?v=20261205c">
+  <link rel="stylesheet" href="css/vinyl.css?v=20261205c">
+  <link rel="stylesheet" href="css/playback.css?v=20261205c">
+  <script src="js/app.js?v=20261205c" defer></script>
 </head>
 
 <body data-record="home">
@@ -32,10 +32,11 @@
       <a class="wordmark" href="#home" aria-label="PortoRio home"><img src="assets/record.svg" width="29" height="29"
           alt="">PortoRio<span class="edition">VOL. 02</span></a>
       <span class="header-note">An independent developer's collection</span>
+      <!-- Desktop split view: index.js moves the sleeve collection here. -->
+      <div class="header-sleeves" id="header-sleeves" hidden>
+        <p class="sleeve-readout" id="sleeve-readout" aria-hidden="true"></p>
+      </div>
       <div class="nav-actions">
-        <nav class="quick-nav" aria-label="Quick navigation"><a href="#projects">The work</a><a href="#contact">Say
-            hello</a>
-        </nav>
         <button type="button" class="theme-toggle" data-theme-toggle aria-label="Dark theme" aria-pressed="false"
           title="Toggle dark theme" hidden><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
             <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5" />
@@ -91,7 +92,6 @@
                 class="selection-dot" aria-hidden="true"></span></a>
           </li>
         </ol>
-        <p class="collection-hint">Pick a sleeve.<br>Find your next track.</p>
       </nav>
       <div class="turntable-column">
         <div class="deck-heading"><span class="eyebrow"><span class="status-dot" aria-hidden="true"></span>On the
@@ -130,6 +130,8 @@
           </div>
           <span class="deck-signature mono" aria-hidden="true">PR / DIRECT DRIVE</span>
         </div>
+        <!-- Desktop split view: a control strip beside the tonearm. Plain blocks elsewhere. -->
+        <div class="deck-panel">
         <div class="record-caption">
           <div><span class="eyebrow" id="playing-side">Side A · Record 01</span>
             <p id="playing-title">The Introduction</p>
@@ -145,6 +147,7 @@
               data-stop aria-label="Stop record">&#9632; Stop</button><button class="playback-button" type="button"
               data-retry hidden>Retry soundtrack</button></div>
           <p class="audio-status" data-audio-status role="status" aria-live="polite">Stopped</p>
+        </div>
         </div>
         <a class="notes-jump" id="notes-jump" href="#home">Read the liner notes <span aria-hidden="true">|</span></a>
       </div>
@@ -462,6 +465,7 @@
         </section>
         <a class="collection-return text-link" href="#sleeve-list">Back to the collection</a>
       </div>
+      <span class="read-progress" aria-hidden="true"></span>
     </div>
     <p class="sr-only" id="selection-status" role="status" aria-live="polite" aria-atomic="true">
     </p>

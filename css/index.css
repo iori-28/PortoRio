@@ -155,20 +155,6 @@ a {
   font: italic .85rem var(--display);
 }
 
-.quick-nav {
-  display: flex;
-  gap: 20px;
-  font-size: .78rem;
-}
-
-.quick-nav a {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 44px;
-}
-
-.quick-nav a,
 .text-link,
 .footer a,
 .sleeve-caption strong,
@@ -178,14 +164,9 @@ a {
   transition: color var(--dur-micro) var(--ease-out);
 }
 
-.quick-nav a:hover,
 .text-link:hover,
 .footer a:hover {
   color: var(--accent-ink);
-}
-
-.quick-nav a:first-child {
-  display: none;
 }
 
 .listening-room {
@@ -284,10 +265,6 @@ a {
 
 .sleeve[aria-current] strong {
   color: var(--accent-ink);
-}
-
-.collection-hint {
-  display: none;
 }
 
 .turntable-column {
@@ -865,10 +842,6 @@ body[data-playback="scratching"] .status-dot {
     width: min(1440px, calc(100% - 64px));
   }
 
-  .quick-nav a:first-child {
-    display: flex;
-  }
-
   .edition {
     display: inline-block;
   }
@@ -1013,15 +986,6 @@ body[data-playback="scratching"] .status-dot {
     top: 43px;
   }
 
-  .collection-hint {
-    display: block;
-    font: italic .9rem/1.5 var(--display);
-    color: var(--muted);
-    border-top: 1px solid var(--line);
-    padding-top: 20px;
-    margin-top: 22px;
-  }
-
   .turntable-column {
     margin-top: 0;
   }
@@ -1071,11 +1035,273 @@ body[data-playback="scratching"] .status-dot {
   }
 }
 
+/* Read-progress line: drawn only in the desktop split view below. */
+.read-progress {
+  display: none;
+}
+
+/* Desktop split view: header / main / footer fill the window and the window
+   itself never scrolls. The listening room is the one scroller: the sleeves and
+   the turntable are pinned inside it at exactly its height, so every column ends
+   on the footer rule, and the wheel anywhere over the room moves the liner notes
+   natively (smooth scrolling, keyboard and trackpad included, no JS).
+   Keep this query in sync with SPLIT_VIEW in js/index.js. */
+@media (min-width: 1100px) and (min-height: 560px) {
+  body {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  #main {
+    min-height: 0;
+  }
+
+  /* Deck + control strip about 55%, liner notes about 45%. */
+  .listening-room {
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    height: 100%;
+    padding-top: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    /* 100cqh below = the visible height of the room. */
+    container-type: size;
+  }
+
+  .listening-room::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Only until index.js moves the sleeves into the header. */
+  .listening-room .collection {
+    display: none;
+  }
+
+  /* --- Header: wordmark, sleeve row + readout, theme toggle --- */
+  .header-note {
+    display: none;
+  }
+
+  .header-sleeves {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    min-width: 0;
+  }
+
+  .header-sleeves .collection {
+    position: static;
+  }
+
+  .header-sleeves .collection-heading,
+  .header-sleeves .selection-dot {
+    display: none;
+  }
+
+  .header-sleeves .sleeve-list {
+    flex-direction: row;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .header-sleeves .sleeve-list li {
+    flex: none;
+  }
+
+  .header-sleeves .sleeve {
+    padding: 0;
+  }
+
+  /* Scoped so it outranks vinyl.css, which loads later. */
+  .header-sleeves .sleeve-art {
+    width: 44px;
+  }
+
+  .header-sleeves .art-catalog {
+    display: none;
+  }
+
+  .header-sleeves .art-name {
+    font-size: .36rem;
+  }
+
+  /* The name stays the link's accessible name; the readout shows it. */
+  .header-sleeves .sleeve-caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The record waits behind its sleeve and peeks half out, downward toward
+     the deck, on hover or keyboard focus. The playing record's sleeve is empty. */
+  .header-sleeves .sleeve::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 3px;
+    width: 38px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, var(--label) 0 26%, #0b0b0b 27% 30%, transparent 31%),
+      repeating-radial-gradient(circle, #141414 0 1px, #262626 1px 2px);
+    box-shadow: 0 2px 4px var(--shadow);
+    transition: transform var(--dur-ui) var(--ease-out);
+  }
+
+  .header-sleeves .sleeve[aria-current]::before {
+    visibility: hidden;
+  }
+
+  .header-sleeves .sleeve:focus-visible::before {
+    transform: translateY(55%);
+  }
+
+  .sleeve-readout {
+    min-width: 14rem;
+    font: .62rem/1.5 var(--mono);
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .sleeve-readout strong {
+    margin-left: .5em;
+    font: 600 .8rem var(--body);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink);
+  }
+
+  /* --- Deck: turntable with a control strip beside the tonearm --- */
+  .turntable-column {
+    position: sticky;
+    top: 0;
+    width: auto;
+    height: 100cqh;
+    margin-inline: 0;
+    padding-top: 40px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px;
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 32px;
+  }
+
+  .deck-heading {
+    grid-column: 1 / -1;
+  }
+
+  .turntable-column .turntable {
+    width: min(100%, 100cqh - 120px);
+    margin: auto;
+  }
+
+  .deck-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-self: center;
+  }
+
+  .deck-panel .record-caption {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .deck-panel .interaction-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    padding-top: 0;
+  }
+
+  /* Turned on its side: the bars grow left and right, like a level meter. Its
+     length gives way first on short windows so the strip never meets the footer;
+     the margins make the layout box match the rotated shape. */
+  .deck-panel .audio-spectrum {
+    --meter: clamp(3rem, 100cqh - 400px, 10rem);
+    flex: none;
+    align-self: center;
+    width: var(--meter);
+    height: 2.5rem;
+    margin: calc((var(--meter) - 2.5rem) / 2) calc((2.5rem - var(--meter)) / 2);
+    transform: rotate(-90deg);
+  }
+
+  .deck-panel .playback-buttons {
+    flex-direction: column;
+  }
+
+  .deck-panel .audio-status {
+    margin: 0;
+  }
+
+  /* The deck has no scroll of its own, so the shortcut has nothing to do. */
+  .notes-jump {
+    display: none;
+  }
+
+  /* --- Liner notes: the room's scrolling column --- */
+  .liner-notes {
+    grid-area: 1 / 2;
+    min-height: 100cqh;
+    padding-top: 40px;
+    padding-bottom: 48px;
+  }
+
+  .record-panel {
+    scroll-margin-top: 40px;
+  }
+
+  .read-progress {
+    display: block;
+    grid-area: 1 / 2;
+    justify-self: start;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    width: 1px;
+    height: 100cqh;
+    background: var(--accent);
+    transform: scaleY(0);
+    transform-origin: top;
+    pointer-events: none;
+  }
+
+  .footer {
+    margin-top: 0;
+    padding-block: 6px;
+  }
+
+  .footer a,
+  .footer .music-credits-button {
+    min-height: 36px;
+  }
+}
+
+/* Hover peek: mouse only, so a tap never leaves a record hanging out. */
+@media (min-width: 1100px) and (min-height: 560px) and (hover: hover) {
+  .header-sleeves .sleeve:hover::before {
+    transform: translateY(55%);
+  }
+}
+
 @media print {
 
   .collection,
   .turntable-column,
-  .quick-nav,
+  .header-sleeves,
   .skip-link,
   .interaction-controls {
     display: none;
