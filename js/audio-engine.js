@@ -32,6 +32,20 @@
       this.nodes = new Set();
       this.cache = new Map();
       this.message = "Stopped";
+      // A visitor who mutes keeps that choice: later records start silently.
+      try { this.muted = localStorage.getItem("portorio-muted") === "1"; } catch { this.muted = false; }
+    }
+    level() { return this.muted ? 0 : .35; }
+    setMuted(muted) {
+      this.muted = Boolean(muted);
+      try { localStorage.setItem("portorio-muted", this.muted ? "1" : "0"); } catch { /* Not remembered. */ }
+      if (this.gain) {
+        const now = this.context.currentTime;
+        this.gain.gain.cancelScheduledValues(now);
+        this.gain.gain.setTargetAtTime(this.level(), now, .03);
+      }
+      if (this.media) this.media.volume = this.level();
+      this.dispatchEvent(new Event("change"));
     }
     update(state, message = state) {
       this.state = state;
@@ -88,22 +102,7 @@
           await this.playMedia(track, token);
           return;
         }
-        if (!this.context) {
-          this.context = new Context();
-          this.gain = this.context.createGain();
-          this.gain.gain.value = .35;
-          this.analyser = this.context.createAnalyser();
-          this.analyser.fftSize = 256;
-          this.analyser.smoothingTimeConstant = .75;
-          this.gain.connect(this.analyser);
-          this.analyser.connect(this.context.destination);
-          this.context.addEventListener("statechange", () => {
-            if (this.context.state !== "running" && ["playing", "scratching"].includes(this.state)) {
-              this.stop();
-              this.update("stopped", "Audio suspended. Press Play to resume.");
-            }
-          });
-        }
+        if (!this.context) this.createContext(Context);
         let resumeTimeout;
         try {
           await Promise.race([
@@ -115,24 +114,9 @@
         } finally { clearTimeout(resumeTimeout); }
         if (token !== this.generation) return;
         if (this.context.state !== "running") throw new DOMException("Choose Start Music to allow playback.", "NotAllowedError");
-        let decoded = this.cache.get(track.src);
-        if (!decoded) {
-          const request = this.request = new AbortController();
-          const timeout = setTimeout(() => request.abort(), 20000);
-          try {
-            const response = await fetch(track.src, { signal: request.signal });
-            if (!response.ok) throw new Error(`Audio HTTP ${response.status}: ${track.src}`);
-            const buffer = await this.context.decodeAudioData(await response.arrayBuffer());
-            if (token !== this.generation) return;
-            // Decoded PCM is large (a 9-minute track is ~200 MB), so only the current
-            // record stays resident. Backward scratches are reversed per grain instead
-            // of keeping a full reversed copy of every track.
-            this.cache.clear();
-            decoded = { buffer };
-            this.cache.set(track.src, decoded);
-          } finally { clearTimeout(timeout); }
-        }
-        if (token !== this.generation) return;
+        const request = this.request = new AbortController();
+        const decoded = await this.decode(track, request.signal);
+        if (token !== this.generation || !decoded) return;
         this.buffer = decoded.buffer;
         this.position = wrap(this.position, this.duration);
         this.update("starting", "Lowering stylus…");
@@ -144,6 +128,59 @@
         if (token === this.generation) this.fail(error);
       }
     }
+    createContext(Context) {
+      this.context = new Context();
+      this.gain = this.context.createGain();
+      this.gain.gain.value = this.level();
+      this.analyser = this.context.createAnalyser();
+      this.analyser.fftSize = 256;
+      this.analyser.smoothingTimeConstant = .75;
+      this.gain.connect(this.analyser);
+      this.analyser.connect(this.context.destination);
+      this.context.addEventListener("statechange", () => {
+        if (this.context.state !== "running" && ["playing", "scratching"].includes(this.state)) {
+          this.stop();
+          this.update("stopped", "Audio suspended. Press Play to resume.");
+        }
+      });
+    }
+    // Fetch and decode a track (shared by play and preload, so a preload in
+    // flight is simply awaited again). Returns null if aborted.
+    decode(track, signal) {
+      const cached = this.cache.get(track.src);
+      if (cached) return cached.buffer ? Promise.resolve(cached) : cached.pending;
+      // Decoded PCM is large (a 9-minute track is ~200 MB), so only the current
+      // record stays resident. Backward scratches are reversed per grain instead
+      // of keeping a full reversed copy of every track.
+      this.cache.clear();
+      const entry = {};
+      entry.pending = (async () => {
+        const timeout = setTimeout(() => entry.abort?.(), 20000);
+        const local = new AbortController();
+        entry.abort = () => local.abort();
+        signal?.addEventListener("abort", () => local.abort(), { once: true });
+        try {
+          const response = await fetch(track.src, { signal: local.signal });
+          if (!response.ok) throw new Error(`Audio HTTP ${response.status}: ${track.src}`);
+          entry.buffer = await this.context.decodeAudioData(await response.arrayBuffer());
+          return entry;
+        } catch (error) {
+          if (this.cache.get(track.src) === entry) this.cache.delete(track.src);
+          throw error;
+        } finally { clearTimeout(timeout); }
+      })();
+      this.cache.set(track.src, entry);
+      return entry.pending;
+    }
+    // Start fetching and decoding a record's track without playing it, so the
+    // needle can drop as soon as the record lands. Failures surface on play.
+    preload(section) {
+      const track = tracks[section];
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!track || !Context) return;
+      if (!this.context) this.createContext(Context);
+      void this.decode(track).catch(() => { });
+    }
     async playMedia(track, token) {
       if (!this.media) {
         this.media = new Audio();
@@ -153,7 +190,7 @@
       }
       const media = this.media;
       media.loop = true;
-      media.volume = .35;
+      media.volume = this.level();
       const request = this.request = new AbortController();
       const ready = new Promise((resolve, reject) => {
         const timeout = setTimeout(() => finish(new Error("Audio loading timed out")), 20000);
@@ -207,7 +244,7 @@
       source.connect(this.gain);
       this.gain.gain.cancelScheduledValues(this.context.currentTime);
       this.gain.gain.setValueAtTime(0, this.context.currentTime);
-      this.gain.gain.linearRampToValueAtTime(.35, this.context.currentTime + .025);
+      this.gain.gain.linearRampToValueAtTime(this.level(), this.context.currentTime + .025);
       source.start(0, wrap(this.position, this.duration));
       this.source = source;
       this.nodes.add(source);
@@ -277,6 +314,61 @@
         }
       }
       return grain;
+    }
+    // Eject: the record spins backwards to a stop, heard from the track itself
+    // (speeding up, then slowing down). Resolves once it has stopped; with no
+    // decoded track (or no Web Audio) it simply stops.
+    rewind(seconds = .8) {
+      if (!this.context || !this.buffer || this.media || !["playing", "scratching"].includes(this.state)) {
+        if (this.intent || ["loading", "starting", "playing", "scratching"].includes(this.state)) this.stop();
+        return Promise.resolve();
+      }
+      this.savePosition();
+      this.intent = false;
+      this.cancel();
+      const token = this.generation;
+      const now = this.context.currentTime;
+      const source = this.context.createBufferSource();
+      const envelope = this.context.createGain();
+      // About 1.55 s of audio passes at this rate curve; keep a little spare.
+      source.buffer = this.reverseSpan(this.position, Math.min(this.duration, seconds * 2.2));
+      source.playbackRate.setValueAtTime(.7, now);
+      source.playbackRate.linearRampToValueAtTime(2.6, now + seconds * .45);
+      source.playbackRate.linearRampToValueAtTime(.35, now + seconds);
+      envelope.gain.setValueAtTime(0, now);
+      envelope.gain.linearRampToValueAtTime(1, now + .03);
+      envelope.gain.setValueAtTime(1, now + seconds - .2);
+      envelope.gain.linearRampToValueAtTime(0, now + seconds);
+      source.connect(envelope);
+      envelope.connect(this.gain);
+      source.start(now);
+      source.stop(now + seconds + .02);
+      this.nodes.add(source);
+      source.onended = () => { this.nodes.delete(source); source.disconnect(); envelope.disconnect(); };
+      this.position = wrap(this.position - seconds * 1.55, this.duration);
+      if (this.section) this.positions.set(this.section, this.position);
+      this.update("stopping", "Rewinding");
+      // Not this.timer: a later cancel() must not leave the caller waiting.
+      return new Promise((resolve) => setTimeout(() => {
+        if (token === this.generation) this.update("stopped", "Paused");
+        resolve();
+      }, seconds * 1000 + 30));
+    }
+    // The `span` seconds of audio just before `position`, reversed.
+    reverseSpan(position, span) {
+      const buffer = this.buffer;
+      const length = Math.max(1, Math.round(buffer.sampleRate * span));
+      const reversed = this.context.createBuffer(buffer.numberOfChannels, length, buffer.sampleRate);
+      const end = Math.min(buffer.length - 1, Math.round(wrap(position, this.duration) * buffer.sampleRate));
+      for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+        const input = buffer.getChannelData(channel);
+        const output = reversed.getChannelData(channel);
+        for (let index = 0; index < length; index++) {
+          const sample = end - index;
+          output[index] = input[((sample % input.length) + input.length) % input.length];
+        }
+      }
+      return reversed;
     }
     endScratch() {
       if (this.state !== "scratching") return;

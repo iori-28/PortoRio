@@ -6,9 +6,8 @@ window.mountPortorioHome = () => {
   const engine = window.portorioAudio;
   let disposeCollection = () => { };
   const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
-  // Desktop split view; keep in sync with the matching query in css/index.css.
-  const splitView = window.matchMedia("(min-width: 1100px) and (min-height: 560px)");
-  let onRecordShown = () => { };
+  // Desktop crate; keep in sync with the matching query in css/index.css.
+  const crateView = window.matchMedia("(min-width: 1100px) and (min-height: 560px)");
   const year = document.getElementById("year");
   if (year) year.textContent = new Date().getFullYear();
   const navbar = document.getElementById("navbar");
@@ -278,7 +277,9 @@ window.mountPortorioHome = () => {
     }
 
     let initialized = false;
-    function showRecord(id) {
+    // `audio: false` changes the record without touching the soundtrack: the
+    // desktop crate starts it only once the needle is down.
+    function showRecord(id, { audio = true } = {}) {
       const entry = records.get(id);
       if (initialized) room.classList.add("animate-panels");
       // Labels, content, and accessible selection change in the same task.
@@ -297,12 +298,11 @@ window.mountPortorioHome = () => {
       document.getElementById("playing-title").textContent = entry.title;
       document.getElementById("notes-jump").href = `#${id}`;
       surface.setAttribute("aria-label", `${entry.title} vinyl`);
-      // Split view: the new liner notes start at the top, hidden by their fade-in.
-      if (initialized && splitView.matches) room.scrollTop = 0;
+      // Desktop crate: the new liner notes start at the top, hidden by their fade-in.
+      if (initialized && crateView.matches) room.scrollTop = 0;
       active = id;
-      engine.select(id);
+      if (audio) engine.select(id);
       controller.reset();
-      onRecordShown();
       if (restoreFocus) entry.panel.querySelector("h2").focus({ preventScroll: true });
     }
 
@@ -326,9 +326,6 @@ window.mountPortorioHome = () => {
       const x = target.left + target.width / 2 - (deck.left + recordMotion.offsetLeft + width / 2);
       const y = target.top + target.height / 2 - (deck.top + recordMotion.offsetTop + width / 2);
       const scale = target.width / width * .88;
-      // Header sleeves open downward, toward the deck, to the same spot as the
-      // hover peek (css/index.css); column sleeves open sideways.
-      if (splitView.matches) return `translate(${x}px, ${y + (extracted ? target.height * .41 : 0)}px) scale(${scale})`;
       const direction = x < 0 ? 1 : -1;
       return `translate(${x + (extracted ? direction * target.width * .65 : 0)}px, ${y}px) scale(${scale})`;
     }
@@ -343,33 +340,10 @@ window.mountPortorioHome = () => {
 
     async function animateRecord(keyframes, duration) {
       if (skipTransition || motionPreference.matches || document.hidden || !recordMotion.animate) return;
-      // Split view: the room scrolls, so it clips anything leaving it. Fly an inert
-      // copy over the page instead, so the record can reach the header sleeves.
-      // It lives in the header's layer just under the sleeve art, so it slides
-      // in and out from behind the sleeve exactly like the hover peek.
-      let ghost = null;
-      if (splitView.matches) {
-        const box = recordMotion.getBoundingClientRect();
-        ghost = recordMotion.cloneNode(true);
-        ghost.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
-        ghost.removeAttribute("id");
-        ghost.setAttribute("aria-hidden", "true");
-        ghost.inert = true;
-        Object.assign(ghost.style, { position: "fixed", left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, zIndex: "-1", pointerEvents: "none" });
-        navbar.append(ghost);
-        recordMotion.style.visibility = "hidden";
-      }
-      // The long header-to-deck trip eases in and out; a front-loaded curve
-      // covers most of it in the first frames and reads as a jump.
-      const easing = ghost ? "cubic-bezier(.45,0,.2,1)" : "cubic-bezier(.22,.7,.25,1)";
-      animation = (ghost || recordMotion).animate(keyframes, { duration, easing, fill: "forwards" });
+      animation = recordMotion.animate(keyframes, { duration, easing: "cubic-bezier(.22,.7,.25,1)", fill: "forwards" });
       try { await animation.finished; } catch { /* Cancellation still commits the requested content. */ }
       animation.cancel();
       animation = null;
-      if (ghost) {
-        ghost.remove();
-        recordMotion.style.visibility = "";
-      }
     }
 
     function focusNotes(id) {
@@ -385,37 +359,35 @@ window.mountPortorioHome = () => {
         // Only the latest pending request survives. There is one physical record.
         while (!disposed && requested.id !== active) {
           skipTransition = motionPreference.matches || document.hidden;
-          // Header sleeves: a longer trip, and the record tucks in behind the
-          // sleeve art instead of fading, so it stays solid the whole way.
-          const header = splitView.matches;
-          const tucked = header ? 1 : 0;
+          if (crate.on()) {
+            // Desktop crate: eject and/or land instead of the sleeve-to-deck swap.
+            setState("returning");
+            await crate.switchTo(requested.id);
+            continue;
+          }
           setState("returning");
           await animateRecord([
             { transform: "none", opacity: 1 },
             { transform: "translateY(-10px) scale(1.025)", opacity: 1, offset: .2 },
             { transform: sleevePosition(active, true), opacity: 1, offset: .8 },
-            { transform: sleevePosition(active), opacity: tucked }
-          ], header ? 380 : 230);
+            { transform: sleevePosition(active), opacity: 0 }
+          ], 230);
           if (disposed) return;
           const next = requested.id;
-          // A record already peeking out of its sleeve is picked up from there.
-          const peeking = header && getComputedStyle(records.get(next).sleeve, "::before").transform !== "none";
           revealSleeve(next);
           showRecord(next);
           setState("extracting");
           const extracted = sleevePosition(next, true);
-          if (!peeking) {
-            await animateRecord([
-              { transform: sleevePosition(next), opacity: tucked },
-              { transform: extracted, opacity: 1 }
-            ], header ? 200 : 120);
-          }
+          await animateRecord([
+            { transform: sleevePosition(next), opacity: 0 },
+            { transform: extracted, opacity: 1 }
+          ], 120);
           setState("placing");
           await animateRecord([
             { transform: extracted, opacity: 1 },
-            { transform: "translateY(-5px) scale(1.02)", opacity: 1, offset: .85 },
+            { transform: "translateY(-5px) scale(1.02)", opacity: 1, offset: .8 },
             { transform: "none", opacity: 1 }
-          ], header ? 560 : 260);
+          ], 260);
         }
       } catch {
         // Core navigation also works if a browser cannot animate a record.
@@ -426,8 +398,10 @@ window.mountPortorioHome = () => {
         if (disposed) return;
         switching = false;
         setState("ready");
-        document.getElementById("selection-status").textContent = `${records.get(active).title} selected. Liner notes are ready.`;
-        if (requested.focus) focusNotes(active);
+        const atCrate = crate.on() && active === "home";
+        document.getElementById("selection-status").textContent = atCrate ? "Back at the crate. Pick a record to play." : `${records.get(active).title} selected. Liner notes are ready.`;
+        if (crate.on()) crate.focus(active);
+        else if (requested.focus) focusNotes(active);
       }
     }
 
@@ -451,6 +425,11 @@ window.mountPortorioHome = () => {
       const hash = anchor.getAttribute("href").slice(1);
       if (!records.has(hash) && !Object.hasOwn(aliases, hash)) return;
       event.preventDefault();
+      // Desktop crate: one record on the turntable at a time.
+      if (crate.on() && anchor.classList.contains("sleeve") && (active !== "home" || switching)) {
+        crate.nudgeEject();
+        return;
+      }
       select(resolve(hash), { focus: !anchor.classList.contains("sleeve") });
     });
     listen(document.getElementById("sleeve-list"), "keydown", (event) => {
@@ -479,64 +458,538 @@ window.mountPortorioHome = () => {
       if (document.hidden) finishTransition();
     });
     listen(window, "pagehide", finishTransition);
-    disposeCollection = () => { disposed = true; animation?.cancel(); controller.enabled = false; controller.stop(); };
-    showRecord(active);
+    const crate = createCrate({ room, records, showRecord, recordMotion, getActive: () => active });
+    disposeCollection = () => { disposed = true; animation?.cancel(); controller.enabled = false; controller.stop(); crate.dispose(); };
+    // The crate's box and pile are silent: no soundtrack until a record lands.
+    showRecord(active, { audio: !(crateView.matches && active === "home") });
     initialized = true;
+    crate.start();
     revealSleeve(active);
     document.body.classList.add("enhanced");
     document.getElementById("interaction-controls").hidden = false;
   }
 
-  // Desktop split view: the sleeve collection moves into the header (the same
-  // nodes, so their listeners stay intact) with a readout naming the hovered or
-  // playing record, and a crimson line on the liner-notes divider shows how far
-  // the visitor has read.
-  function initializeSplitView() {
-    const room = document.getElementById("listening-room");
+  // Desktop crate (see the matching block in css/index.css). The box set opens
+  // on the first scroll and spills its records; picking one glides down to the
+  // deck and drops the needle, then the record grows into the page background
+  // while its liner notes fill the screen. Eject rewinds it back into its sleeve.
+  // Routes are unchanged: #home means "nothing on the turntable".
+  function createCrate({ room, records, showRecord, recordMotion, getActive }) {
+    const scene = document.getElementById("crate-scene");
+    const box = document.getElementById("crate-box");
+    const card = document.getElementById("crate-card");
+    const flipButton = box?.querySelector(".crate-flip-button");
+    const cue = document.getElementById("crate-cue");
+    const hint = document.getElementById("crate-hint");
+    const decoys = scene?.querySelector(".crate-decoys");
+    const collection = scene?.querySelector(".collection");
+    const deck = room.querySelector(".turntable-column");
+    const panel = room.querySelector(".deck-panel");
+    const notesJump = document.getElementById("notes-jump");
     const notes = document.getElementById("liner-notes");
-    const slot = document.getElementById("header-sleeves");
-    const readout = document.getElementById("sleeve-readout");
-    const collection = room?.querySelector(".collection");
-    const progress = room?.querySelector(".read-progress");
-    if (!room || !notes || !slot || !readout || !collection || !progress) return;
-    const describe = (sleeve) => {
-      if (!sleeve) return;
-      const name = document.createElement("strong");
-      name.textContent = sleeve.querySelector(".sleeve-caption strong").textContent;
-      readout.replaceChildren(sleeve.querySelector(".sleeve-number").textContent, name);
-    };
-    const describeActive = () => describe(collection.querySelector(".sleeve[aria-current]"));
-    onRecordShown = describeActive;
-    listen(collection, "pointerover", (event) => describe(event.target.closest(".sleeve")));
-    listen(collection, "focusin", (event) => describe(event.target.closest(".sleeve")));
-    listen(collection, "pointerleave", describeActive);
-    listen(collection, "focusout", (event) => { if (!collection.contains(event.relatedTarget)) describeActive(); });
-    describeActive();
-    let frame = 0;
-    const paint = () => {
-      frame = 0;
-      const range = room.scrollHeight - room.clientHeight;
-      // Nothing left to scroll means everything has been read.
-      progress.style.transform = `scaleY(${range > 1 ? Math.min(1, room.scrollTop / range) : 1})`;
-    };
-    const schedule = () => { if (splitView.matches) frame ||= requestAnimationFrame(paint); };
-    const place = () => {
-      if (splitView.matches) slot.prepend(collection);
-      else room.prepend(collection);
-      slot.hidden = !splitView.matches;
-      schedule();
-    };
-    listen(room, "scroll", schedule, { passive: true });
-    listen(splitView, "change", place);
-    if (typeof ResizeObserver === "function") {
-      // Panel switches, late images, and window resizes all change the range.
-      const resize = new ResizeObserver(schedule);
-      resize.observe(room);
-      resize.observe(notes);
-      lifetime.signal.addEventListener("abort", () => resize.disconnect());
+    const footer = document.querySelector(".footer");
+    const player = document.getElementById("footer-player");
+    const mute = document.getElementById("player-mute");
+    const toast = document.getElementById("crate-toast");
+    const backdrop = document.getElementById("backdrop-vinyl");
+    const spin = backdrop?.querySelector(".backdrop-spin");
+    const skip = document.querySelector(".skip-link");
+    const ejects = [...document.querySelectorAll("[data-eject]")];
+    const ready = Boolean(scene && box && card && flipButton && cue && hint && decoys && collection && deck && panel &&
+      notesJump && notes && footer && player && mute && toast && backdrop && spin);
+    const idle = { on: () => false, start() { }, switchTo: async () => { }, focus() { }, nudgeEject() { }, dispose() { } };
+    if (!ready) return idle;
+
+    // Shown only in the crate (the box, cue, decoys and hint are CSS-only).
+    const parts = [player, toast, backdrop];
+    const front = card.querySelector(".crate-front");
+    const back = card.querySelector(".crate-back");
+    const easing = "cubic-bezier(.45,0,.2,1)";
+    const ghosts = new Set();
+    let stage = null;
+    let lockedUntil = 0;
+    let toastTimer = 0;
+    let nudgeTimer = 0;
+    let lastEjected = null;
+    const on = () => crateView.matches && stage !== null;
+    const ms = (value) => motionPreference.matches || document.hidden ? 0 : value;
+    const wait = (value) => new Promise((resolve) => setTimeout(resolve, ms(value)));
+    const firstSleeve = () => collection.querySelector('.sleeve:not([data-record="home"])');
+
+    function setStage(next) {
+      stage = next;
+      document.body.dataset.crate = next;
+      box.inert = next !== "box";
+      // The pile stays clickable while the deck glides in, so a second pick can
+      // be told to wait for an eject instead of being silently ignored.
+      collection.inert = next === "box" || next === "playing";
+      deck.inert = true;
+      notes.inert = next !== "playing";
+      player.inert = next !== "playing";
+      if (skip) skip.textContent = next === "playing" ? "Skip to liner notes" : "Skip to the records";
     }
-    lifetime.signal.addEventListener("abort", () => cancelAnimationFrame(frame));
-    place();
+
+    // --- The box set: drag or click turns it over (like the business card) ---
+    let angle = 0;
+    let flipDrag = null;
+    let flipFrame = 0;
+    const renderCard = () => { flipFrame = 0; card.style.transform = `rotateY(${angle.toFixed(2)}deg)`; };
+    const showingBack = () => Math.abs(Math.round(angle / 180)) % 2 === 1;
+    function settleCard(toFront = false) {
+      angle = Math.round(angle / 180) * 180;
+      if (toFront && showingBack()) angle += 180;
+      card.classList.add("is-settling");
+      cancelAnimationFrame(flipFrame);
+      renderCard();
+      const reversed = showingBack();
+      flipButton.setAttribute("aria-pressed", String(reversed));
+      front.setAttribute("aria-hidden", String(reversed));
+      back.setAttribute("aria-hidden", String(!reversed));
+    }
+    const endFlip = (event, cancelled) => {
+      if (!flipDrag || event.pointerId !== flipDrag.id) return;
+      const { moved } = flipDrag;
+      flipDrag = null;
+      card.classList.remove("is-dragging");
+      if (card.hasPointerCapture(event.pointerId)) card.releasePointerCapture(event.pointerId);
+      if (!moved && !cancelled) angle += 180;
+      settleCard();
+    };
+    listen(card, "pointerdown", (event) => {
+      if (stage !== "box" || flipDrag || !event.isPrimary || event.button !== 0) return;
+      flipDrag = { id: event.pointerId, x: event.clientX, angle, moved: false };
+      try { card.setPointerCapture(event.pointerId); } catch { /* Capture is optional. */ }
+    });
+    listen(card, "pointermove", (event) => {
+      if (!flipDrag || event.pointerId !== flipDrag.id) return;
+      const dx = event.clientX - flipDrag.x;
+      if (!flipDrag.moved && Math.abs(dx) < 6) return;
+      flipDrag.moved = true;
+      card.classList.remove("is-settling");
+      card.classList.add("is-dragging");
+      angle = flipDrag.angle + dx * .5;
+      flipFrame ||= requestAnimationFrame(renderCard);
+    });
+    listen(card, "pointerup", (event) => endFlip(event, false));
+    listen(card, "pointercancel", (event) => endFlip(event, true));
+    listen(card, "lostpointercapture", (event) => endFlip(event, true));
+    listen(card, "dragstart", (event) => event.preventDefault());
+    listen(flipButton, "click", () => { angle += 180; settleCard(); });
+
+    // --- Box <-> pile: one gesture plays one whole move ---
+    function lock(duration) { lockedUntil = performance.now() + ms(duration); }
+    function spill() {
+      if (stage !== "box") return;
+      // Spilling from the back cover turns the box to its front on the way down.
+      settleCard(true);
+      setStage("pile");
+      lock(1100);
+    }
+    function pack() {
+      if (stage !== "pile") return;
+      setStage("box");
+      lock(1100);
+    }
+    function nudge() {
+      clearTimeout(nudgeTimer);
+      scene.classList.remove("is-nudging");
+      void scene.offsetWidth; // restart the animation
+      scene.classList.add("is-nudging");
+      nudgeTimer = setTimeout(() => scene.classList.remove("is-nudging"), 1100);
+      lock(800);
+    }
+    function step(direction) {
+      if (!on() || (stage !== "box" && stage !== "pile")) return;
+      const now = performance.now();
+      // Trackpads keep sending momentum for a second: stay locked until the
+      // stream pauses, so one flick never spills and then nudges.
+      if (now < lockedUntil) { lockedUntil = Math.max(lockedUntil, now + 220); return; }
+      if (direction > 0) { if (stage === "box") spill(); else nudge(); }
+      else if (stage === "pile") pack();
+    }
+    listen(window, "wheel", (event) => {
+      if (!on() || (stage !== "box" && stage !== "pile") || event.ctrlKey) return;
+      event.preventDefault();
+      if (Math.abs(event.deltaY) >= 4) step(Math.sign(event.deltaY));
+    }, { passive: false });
+    listen(document, "keydown", (event) => {
+      if (!on() || (stage !== "box" && stage !== "pile") || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      const control = event.target.closest?.("button, a, input, textarea, select, [contenteditable]");
+      const down = ["ArrowDown", "PageDown"].includes(event.key) || (event.key === " " && !control && !event.shiftKey);
+      const up = ["ArrowUp", "PageUp"].includes(event.key) || (event.key === " " && !control && event.shiftKey);
+      if (!down && !up) return;
+      event.preventDefault();
+      step(down ? 1 : -1);
+    });
+    let touchY = null;
+    listen(window, "touchstart", (event) => { touchY = event.touches[0]?.clientY ?? null; }, { passive: true });
+    listen(window, "touchend", (event) => {
+      if (touchY === null) return;
+      const dy = touchY - (event.changedTouches[0]?.clientY ?? touchY);
+      touchY = null;
+      if (Math.abs(dy) > 40) step(Math.sign(dy));
+    }, { passive: true });
+    listen(cue, "click", spill);
+    listen(skip, "click", (event) => {
+      if (!on()) return;
+      event.preventDefault();
+      if (stage === "playing") { records.get(getActive()).panel.querySelector("h2").focus({ preventScroll: true }); return; }
+      spill();
+      setTimeout(() => firstSleeve()?.focus(), ms(700));
+    });
+
+    // --- Flights: an inert copy of the record crosses the page ---
+    const center = (rect) => [rect.left + rect.width / 2, rect.top + rect.height / 2];
+    // The transform that puts a box drawn at `rect` onto a disc of `size` at (x, y).
+    const toward = (rect, x, y, size, turn = 0) => {
+      const [cx, cy] = center(rect);
+      return `translate(${(x - cx).toFixed(1)}px, ${(y - cy).toFixed(1)}px) rotate(${turn}deg) scale(${(size / rect.width).toFixed(4)})`;
+    };
+    // Where a record rests half out of its sleeve in the pile; `shiftY` adds the
+    // glide still to come when the pile is out of view.
+    function discOf(id, shiftY = 0) {
+      const sleeve = records.get(id).sleeve;
+      const art = sleeve.querySelector(".sleeve-art").getBoundingClientRect();
+      const turn = parseFloat(getComputedStyle(sleeve.closest("li")).getPropertyValue("--r")) || 0;
+      const size = sleeve.querySelector(".sleeve-art").offsetWidth * .92;
+      const [cx, cy] = center(art);
+      const out = size * .46;
+      return { x: cx + Math.cos(turn * Math.PI / 180) * out, y: cy + shiftY + Math.sin(turn * Math.PI / 180) * out, size, turn };
+    }
+    function ghostOf(id, rect) {
+      const ghost = recordMotion.cloneNode(true);
+      ghost.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+      ghost.removeAttribute("id");
+      ghost.classList.add("crate-ghost");
+      // Its own label colours, whatever record the page moves on to meanwhile.
+      ghost.dataset.record = id;
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.inert = true;
+      // Inline, so vinyl.css (loaded later) cannot pull it back into the deck.
+      Object.assign(ghost.style, { position: "fixed", zIndex: "15", margin: "0", pointerEvents: "none", left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+      document.body.append(ghost);
+      ghosts.add(ghost);
+      return ghost;
+    }
+    async function fly(target, keyframes, duration, options = {}) {
+      if (!ms(duration) || !target.animate) return;
+      const run = target.animate(keyframes, { duration, easing, fill: "forwards", ...options });
+      try { await run.finished; } catch { /* Cancelled: the end state is applied anyway. */ }
+      return run;
+    }
+    const land = (ghost) => { ghost.remove(); ghosts.delete(ghost); };
+    // The engine has reached one of `states` (or `timeout` ms have passed).
+    const reached = (states, timeout) => new Promise((resolve) => {
+      const check = () => { if (states.includes(engine.state)) finish(); };
+      const finish = () => { clearTimeout(timer); engine.removeEventListener("change", check); resolve(); };
+      const timer = setTimeout(finish, timeout);
+      engine.addEventListener("change", check);
+      check();
+    });
+    function paintBackdrop(id) {
+      const copy = document.getElementById("record").cloneNode(true);
+      copy.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+      copy.removeAttribute("id");
+      copy.removeAttribute("style");
+      spin.replaceChildren(copy);
+      backdrop.dataset.record = id;
+    }
+
+    // --- Pick: glide down, land, needle drop, then the record becomes the page ---
+    async function play(id) {
+      // A shared link arriving at the box: spill first, then pick from the pile.
+      if (stage === "box") { spill(); await wait(1300); }
+      // Start fetching the song now, so the needle can drop the moment it lands.
+      engine.preload(id);
+      const from = discOf(id);
+      showRecord(id, { audio: false });
+      // Where the record sits once the deck has glided up into view.
+      const resting = recordMotion.getBoundingClientRect();
+      const glide = deck.getBoundingClientRect().top - room.getBoundingClientRect().top;
+      const target = { left: resting.left, top: resting.top - glide, width: resting.width, height: resting.height };
+      const ghost = ghostOf(id, target);
+      recordMotion.style.visibility = "hidden";
+      setStage("deck");
+      // Paint the giant record now, invisibly, while the flight is still light work.
+      paintBackdrop(id);
+      backdrop.classList.add("is-warming");
+      room.scrollTop = 0;
+      await fly(ghost, [
+        { transform: toward(target, from.x, from.y, from.size, from.turn) },
+        { transform: "translateY(-16px) scale(1.035)", offset: .82 },
+        { transform: "none" }
+      ], 1100);
+      land(ghost);
+      recordMotion.style.visibility = "";
+      // Needle drop (the tonearm follows the engine, app.js), then straight on:
+      // the zoom begins once the arm is moving, without waiting for the sound.
+      if (engine.section === id) void engine.play();
+      else engine.select(id);
+      await Promise.all([wait(550), reached(["starting", "playing", "blocked", "error"], 1600)]);
+      // The notes start rising in as the zoom settles, not after it.
+      const notesIn = setTimeout(() => document.body.classList.add("crate-notes-in"), ms(ZOOM * .68));
+      await zoom(true);
+      clearTimeout(notesIn);
+      // Off-screen work stops once the deck leaves the layout (the record
+      // controller and tonearm loop both pause).
+      deck.hidden = true;
+      clearZoom();
+      setStage("playing");
+      document.body.classList.remove("crate-notes-in");
+    }
+
+    // --- Camera zoom between the deck and the background record ---
+    // The whole deck scales about its record's centre and slides until that
+    // record covers the background record exactly; the platter, tonearm and
+    // labels fade on the way, and the two records cross-fade at the end.
+    const ZOOM = 1300;
+    let zoomRuns = [];
+    const zoomParts = () => [...deck.querySelectorAll(".deck-heading, .platter, .tonearm, .deck-signature")];
+    async function zoom(into) {
+      const duration = ms(ZOOM);
+      deck.style.transition = "none";
+      // Lighter while it scales: no tonearm drop-shadow to re-render (css).
+      deck.classList.add("is-zooming");
+      const record = recordMotion.getBoundingClientRect();
+      const box = deck.getBoundingClientRect();
+      const target = backdrop.getBoundingClientRect();
+      const [rx, ry] = center(record);
+      const [tx, ty] = center(target);
+      deck.style.transformOrigin = `${(rx - box.left).toFixed(1)}px ${(ry - box.top).toFixed(1)}px`;
+      const far = `translate(${(tx - rx).toFixed(1)}px, ${(ty - ry).toFixed(1)}px) scale(${(target.width / record.width).toFixed(4)})`;
+      // The giant record takes over (or hands back) during the last stretch.
+      const handover = () => {
+        if (into) {
+          // Line its label up with the deck record's, so the cross-fade has no ghosting.
+          const spinning = spin.getAnimations()[0];
+          const turned = spinning ? (Number(spinning.currentTime) % 1800) / 1800 * 360 : 0;
+          backdrop.style.rotate = `${(((engine.angle - turned) % 360) + 360) % 360}deg`;
+          backdrop.classList.remove("is-warming");
+          backdrop.classList.add("is-on");
+        } else backdrop.classList.remove("is-on", "is-warming");
+      };
+      if (!duration) {
+        handover();
+        footer.dataset.deck = into ? "playing" : "";
+        if (!into) { deck.style.transformOrigin = ""; deck.style.transition = ""; deck.classList.remove("is-zooming"); }
+        return;
+      }
+      const options = { duration, easing, fill: "both", direction: into ? "normal" : "reverse" };
+      zoomRuns = [
+        deck.animate([{ transform: "none" }, { transform: far }], options),
+        ...zoomParts().map((part) => part.animate([{ opacity: 1 }, { opacity: 0, offset: .55 }, { opacity: 0 }], options)),
+        recordMotion.animate([{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], options)
+      ];
+      const timer = setTimeout(handover, into ? duration * .6 : 0);
+      // Meanwhile the deck's crimson corners travel between the turntable and
+      // the footer, framing the player: the turntable becomes the footer bar.
+      const morphing = morphCorners(into);
+      await Promise.all([...zoomRuns.map((run) => run.finished.catch(() => { })), morphing]);
+      clearTimeout(timer);
+      handover();
+    }
+    function clearZoom() {
+      zoomRuns.forEach((run) => run.cancel());
+      zoomRuns = [];
+      deck.style.transformOrigin = "";
+      deck.style.transition = "";
+      deck.classList.remove("is-zooming");
+      deck.querySelectorAll(".deck-corner").forEach((corner) => { corner.style.opacity = ""; });
+    }
+
+    // footer[data-deck]: "" shows the motto; "arriving" has rolled it away and
+    // holds the player's (empty) frame; "playing" fades the player in.
+    let morphTimer = 0;
+    async function morphCorners(toFooter) {
+      const pieces = [...deck.querySelectorAll(".deck-corner")];
+      const onDeck = pieces.map((piece) => piece.getBoundingClientRect());
+      const slot = player.getBoundingClientRect();
+      const inFooter = [
+        { left: slot.left - 6, top: slot.top - 6, width: 12, height: 12 },
+        { left: slot.right - 6, top: slot.bottom - 6, width: 12, height: 12 }
+      ];
+      const [from, to] = toFooter ? [onDeck, inFooter] : [inFooter, onDeck];
+      pieces.forEach((piece) => { piece.style.opacity = "0"; });
+      footer.classList.add("is-morphing");
+      clearTimeout(morphTimer);
+      footer.dataset.deck = "arriving";
+      // On the way back the motto returns once the player has faded.
+      if (!toFooter) morphTimer = setTimeout(() => { footer.dataset.deck = ""; }, ms(320));
+      const flying = from.map((rect, index) => {
+        const piece = document.createElement("span");
+        piece.className = `crate-corner ${index ? "is-bottom" : "is-top"}`;
+        piece.setAttribute("aria-hidden", "true");
+        Object.assign(piece.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+        document.body.append(piece);
+        ghosts.add(piece);
+        return piece;
+      });
+      const runs = flying.map((piece, index) => {
+        const start = from[index];
+        const end = to[index];
+        // Top corner scales from its top-left, bottom corner from its bottom-right.
+        const dx = index ? end.left + end.width - start.left - start.width : end.left - start.left;
+        const dy = index ? end.top + end.height - start.top - start.height : end.top - start.top;
+        return piece.animate([
+          { transform: "none" },
+          { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${(end.width / start.width).toFixed(3)})` }
+        ], { duration: ms(900), delay: ms(toFooter ? 180 : 80), easing, fill: "both" });
+      });
+      await Promise.all(runs.map((run) => run.finished.catch(() => { })));
+      flying.forEach((piece) => { piece.remove(); ghosts.delete(piece); });
+      footer.classList.remove("is-morphing");
+      if (toFooter) footer.dataset.deck = "playing";
+      else pieces.forEach((piece) => { piece.style.opacity = ""; });
+    }
+
+    // --- Eject: rewind, back onto the deck, and home into its sleeve ---
+    async function eject() {
+      const id = getActive();
+      const entry = records.get(id);
+      deck.hidden = false;
+      recordMotion.style.visibility = "";
+      setStage("deck");
+      // The camera pulls back out of the record while the song rewinds.
+      backdrop.classList.add("is-rewinding");
+      const rewinding = engine.rewind(.8);
+      await zoom(false);
+      clearZoom();
+      await rewinding;
+      backdrop.classList.remove("is-rewinding");
+      room.scrollTop = 0;
+      await wait(120);
+      // Lift off and fly home while the page glides back up to the pile.
+      const lift = recordMotion.getBoundingClientRect();
+      const ghost = ghostOf(id, lift);
+      recordMotion.style.visibility = "hidden";
+      entry.sleeve.classList.add("is-returning");
+      showRecord("home", { audio: false });
+      const glide = room.getBoundingClientRect().top - scene.getBoundingClientRect().top;
+      const home = discOf(id, glide);
+      setStage("pile");
+      await fly(ghost, [
+        { transform: "none" },
+        { transform: "translateY(-14px) scale(1.03)", offset: .15 },
+        { transform: toward(lift, home.x, home.y, home.size, home.turn) }
+      ], 1000);
+      land(ghost);
+      entry.sleeve.classList.remove("is-returning");
+      recordMotion.style.visibility = "";
+      lastEjected = id;
+    }
+
+    async function switchTo(next) {
+      if (!on()) return;
+      const current = getActive();
+      if (current !== "home") await eject();
+      if (next !== "home" && on()) await play(next);
+    }
+
+    function focus(id) {
+      if (!on()) return;
+      if (id !== "home") records.get(id).panel.querySelector("h2").focus({ preventScroll: true });
+      else if (stage === "pile" && !collection.contains(document.activeElement)) {
+        (lastEjected ? records.get(lastEjected).sleeve : firstSleeve())?.focus({ preventScroll: true });
+      }
+    }
+
+    function nudgeEject() {
+      clearTimeout(toastTimer);
+      ejects.forEach((button) => { button.classList.remove("is-nudging"); void button.offsetWidth; button.classList.add("is-nudging"); });
+      toast.textContent = "Eject first ⏏";
+      toastTimer = setTimeout(() => {
+        toast.textContent = "";
+        ejects.forEach((button) => button.classList.remove("is-nudging"));
+      }, 1800);
+    }
+
+    // --- Footer player: one Play/Pause toggle (css shows whichever applies) ---
+    const playButton = panel.querySelector("[data-play]");
+    const stopButton = panel.querySelector("[data-stop]");
+    const stopLabel = [stopButton.textContent, stopButton.getAttribute("aria-label")];
+    // Keep keyboard focus on the toggle when its other half takes over.
+    listen(engine, "change", () => {
+      const focused = document.activeElement;
+      if ((focused === playButton || focused === stopButton) && !focused.offsetParent) {
+        (focused === playButton ? stopButton : playButton).focus({ preventScroll: true });
+      }
+    });
+
+    const syncMute = () => {
+      mute.setAttribute("aria-pressed", String(engine.muted));
+      mute.textContent = engine.muted ? "Unmute" : "Mute";
+    };
+    listen(mute, "click", () => engine.setMuted(!engine.muted));
+    listen(engine, "change", syncMute);
+
+    function enter() {
+      // Apply the first stage without gliding there.
+      document.body.classList.add("crate-instant");
+      requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("crate-instant")));
+      parts.forEach((part) => { part.hidden = false; });
+      mute.before(panel);
+      stopButton.textContent = "❚❚ Pause";
+      stopButton.setAttribute("aria-label", "Pause record");
+      const id = getActive();
+      if (id === "home") {
+        // The box and pile are silent.
+        if (engine.intent || ["loading", "starting", "playing", "scratching"].includes(engine.state)) engine.stop();
+        deck.hidden = false;
+        backdrop.classList.remove("is-on");
+        footer.dataset.deck = "";
+        setStage("box");
+      } else {
+        // A shared link (or a return from a project page) goes straight to the record.
+        paintBackdrop(id);
+        backdrop.classList.add("is-on");
+        deck.hidden = true;
+        footer.dataset.deck = "playing";
+        setStage("playing");
+      }
+      syncMute();
+    }
+    function leave() {
+      ghosts.forEach((ghost) => ghost.remove());
+      ghosts.clear();
+      clearZoom();
+      parts.forEach((part) => { part.hidden = true; });
+      backdrop.classList.remove("is-on", "is-rewinding", "is-warming");
+      backdrop.style.rotate = "";
+      notesJump.before(panel);
+      [stopButton.textContent] = stopLabel;
+      stopButton.setAttribute("aria-label", stopLabel[1]);
+      clearTimeout(morphTimer);
+      delete footer.dataset.deck;
+      footer.classList.remove("is-morphing");
+      document.body.classList.remove("crate-notes-in");
+      deck.hidden = false;
+      recordMotion.style.visibility = "";
+      [box, collection, deck, notes, player].forEach((part) => { part.inert = false; });
+      scene.classList.remove("is-nudging");
+      angle = 0;
+      settleCard();
+      if (skip) skip.textContent = "Skip to liner notes";
+      stage = null;
+      delete document.body.dataset.crate;
+    }
+
+    return {
+      on,
+      start() {
+        listen(crateView, "change", () => { if (crateView.matches) enter(); else leave(); });
+        if (crateView.matches) enter();
+      },
+      switchTo,
+      focus,
+      nudgeEject,
+      dispose() {
+        ghosts.forEach((ghost) => ghost.remove());
+        clearTimeout(toastTimer);
+        clearTimeout(nudgeTimer);
+        clearTimeout(morphTimer);
+        cancelAnimationFrame(flipFrame);
+      }
+    };
   }
 
   function initializeSkills() {
@@ -700,7 +1153,6 @@ window.mountPortorioHome = () => {
   }
 
   initializeCollection();
-  initializeSplitView();
   initializeSkills();
   initializeBusinessCard();
   return () => { lifetime.abort(); disposeCollection(); };

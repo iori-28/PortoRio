@@ -1035,265 +1035,966 @@ body[data-playback="scratching"] .status-dot {
   }
 }
 
-/* Read-progress line: drawn only in the desktop split view below. */
-.read-progress {
+/* The crate wrapper only exists for the desktop scene; elsewhere its children
+   lay out as if it were not there, and its own parts stay out of the way. */
+.crate-scene {
+  display: contents;
+}
+
+.crate-box,
+.crate-cue,
+.crate-decoys,
+.crate-hint {
   display: none;
 }
 
-/* Desktop split view: header / main / footer fill the window and the window
-   itself never scrolls. The listening room is the one scroller: the sleeves and
-   the turntable are pinned inside it at exactly its height, so every column ends
-   on the footer rule, and the wheel anywhere over the room moves the liner notes
-   natively (smooth scrolling, keyboard and trackpad included, no JS).
-   Keep this query in sync with SPLIT_VIEW in js/index.js. */
+/* Desktop crate. One screen, no page scroll and no header bar:
+     box   – the box set stands in the middle; the first scroll opens it
+     pile  – it has tipped over and spilled its records; pick one
+     deck  – the page has glided down to the turntable (landing or ejecting)
+     playing – the record is the page's background; the liner notes scroll
+   js/index.js sets body[data-crate]; before it runs, the page paints as the
+   closed box. Motion is transform/opacity only.
+   Keep this query in sync with crateView in js/index.js. */
 @media (min-width: 1100px) and (min-height: 560px) {
+  /* Set for one frame while index.js applies the first stage, so a shared
+     link does not visibly glide from the box to its record. */
+  .crate-instant,
+  .crate-instant * {
+    transition: none !important;
+  }
+
   body {
+    --glide: 700ms;
+    --spill: 820ms;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
   }
 
   #main {
+    grid-row: 1;
+    position: relative;
+    z-index: 1;
+    width: 100%;
     min-height: 0;
   }
 
-  /* Deck + control strip about 55%, liner notes about 45%. */
-  .listening-room {
-    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
-    height: 100%;
-    padding-top: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: none;
-    /* 100cqh below = the visible height of the room. */
-    container-type: size;
-  }
-
-  .listening-room::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* Only until index.js moves the sleeves into the header. */
-  .listening-room .collection {
-    display: none;
-  }
-
-  /* --- Header: wordmark, sleeve row + readout, theme toggle --- */
-  .header-note {
-    display: none;
-  }
-
-  .header-sleeves {
-    display: flex;
-    align-items: center;
-    gap: 22px;
-    min-width: 0;
-  }
-
-  .header-sleeves .collection {
-    position: static;
-  }
-
-  .header-sleeves .collection-heading,
-  .header-sleeves .selection-dot {
-    display: none;
-  }
-
-  .header-sleeves .sleeve-list {
-    flex-direction: row;
-    gap: 14px;
-    margin: 0;
-    padding: 0;
-    overflow: visible;
-  }
-
-  .header-sleeves .sleeve-list li {
-    flex: none;
-  }
-
-  .header-sleeves .sleeve {
-    padding: 0;
-  }
-
-  /* Scoped so it outranks vinyl.css, which loads later. */
-  .header-sleeves .sleeve-art {
-    width: 44px;
-  }
-
-  .header-sleeves .art-catalog {
-    display: none;
-  }
-
-  .header-sleeves .art-name {
-    font-size: .36rem;
-  }
-
-  /* The name stays the link's accessible name; the readout shows it. */
-  .header-sleeves .sleeve-caption {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  /* The record waits behind its sleeve and peeks half out, downward toward
-     the deck, on hover or keyboard focus. The playing record's sleeve is empty. */
-  .header-sleeves .sleeve::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    top: 0;
-    left: 3px;
-    width: 38px;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background:
-      radial-gradient(circle, var(--label) 0 26%, #0b0b0b 27% 30%, transparent 31%),
-      repeating-radial-gradient(circle, #141414 0 1px, #262626 1px 2px);
-    box-shadow: 0 2px 4px var(--shadow);
-    transition: transform var(--dur-ui) var(--ease-out);
-  }
-
-  .header-sleeves .sleeve[aria-current]::before {
-    visibility: hidden;
-  }
-
-  .header-sleeves .sleeve:focus-visible::before {
-    transform: translateY(55%);
-  }
-
-  .sleeve-readout {
-    min-width: 14rem;
-    font: .62rem/1.5 var(--mono);
-    letter-spacing: .09em;
-    text-transform: uppercase;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-
-  .sleeve-readout strong {
-    margin-left: .5em;
-    font: 600 .8rem var(--body);
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--ink);
-  }
-
-  /* --- Deck: turntable with a control strip beside the tonearm --- */
-  .turntable-column {
-    position: sticky;
-    top: 0;
-    width: auto;
-    height: 100cqh;
-    margin-inline: 0;
-    padding-top: 40px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 150px;
-    grid-template-rows: auto minmax(0, 1fr);
-    column-gap: 32px;
-  }
-
-  .deck-heading {
-    grid-column: 1 / -1;
-  }
-
-  .turntable-column .turntable {
-    width: min(100%, 100cqh - 120px);
-    margin: auto;
-  }
-
-  .deck-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    align-self: center;
-  }
-
-  .deck-panel .record-caption {
-    flex-direction: column-reverse;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .deck-panel .interaction-controls {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 20px;
-    padding-top: 0;
-  }
-
-  /* Turned on its side: the bars grow left and right, like a level meter. Its
-     length gives way first on short windows so the strip never meets the footer;
-     the margins make the layout box match the rotated shape. */
-  .deck-panel .audio-spectrum {
-    --meter: clamp(3rem, 100cqh - 400px, 10rem);
-    flex: none;
-    align-self: center;
-    width: var(--meter);
-    height: 2.5rem;
-    margin: calc((var(--meter) - 2.5rem) / 2) calc((2.5rem - var(--meter)) / 2);
-    transform: rotate(-90deg);
-  }
-
-  .deck-panel .playback-buttons {
-    flex-direction: column;
-  }
-
-  .deck-panel .audio-status {
-    margin: 0;
-  }
-
-  /* The deck has no scroll of its own, so the shortcut has nothing to do. */
-  .notes-jump {
-    display: none;
-  }
-
-  /* --- Liner notes: the room's scrolling column --- */
-  .liner-notes {
-    grid-area: 1 / 2;
-    min-height: 100cqh;
-    padding-top: 40px;
-    padding-bottom: 48px;
-  }
-
-  .record-panel {
-    scroll-margin-top: 40px;
-  }
-
-  .read-progress {
-    display: block;
-    grid-area: 1 / 2;
-    justify-self: start;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    width: 1px;
-    height: 100cqh;
-    background: var(--accent);
-    transform: scaleY(0);
-    transform-origin: top;
-    pointer-events: none;
-  }
-
+  /* Above the background record, which never shows through the footer. */
   .footer {
+    grid-row: 2;
+    position: relative;
+    z-index: 1;
     margin-top: 0;
     padding-block: 6px;
+    background: var(--bg);
+    /* Full-bleed: the background spans the whole window, not just the page
+       width (otherwise the giant record shows in the side margins, and in the
+       light theme the footer looks notched). Clipped above the footer's top. */
+    box-shadow: 0 0 0 100vmax var(--bg);
+    clip-path: inset(0 -100vmax -100vmax);
   }
 
   .footer a,
   .footer .music-credits-button {
     min-height: 36px;
   }
+
+  /* No header bar: only the theme toggle floats in the corner. */
+  .navbar {
+    position: fixed;
+    top: 16px;
+    right: 24px;
+    border: 0;
+    background: none;
+  }
+
+  .navbar .nav-inner {
+    width: auto;
+    min-height: 0;
+  }
+
+  .wordmark,
+  .header-note {
+    display: none;
+  }
+
+  .listening-room {
+    display: block;
+    position: relative;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  body[data-crate="playing"] .listening-room {
+    overflow-y: auto;
+  }
+
+  /* --- Scenes: the crate, with the deck waiting one screen below --- */
+  .crate-scene,
+  .turntable-column {
+    position: absolute;
+    inset: 0;
+    transition: transform var(--glide) var(--ease-in-out), opacity var(--dur-ui) var(--ease-out);
+  }
+
+  .crate-scene {
+    display: block;
+    /* cqw / cqh below = the scene's own size. */
+    container-type: size;
+  }
+
+  .turntable-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 40px 0 32px;
+    transform: translateY(100%);
+  }
+
+  body[data-crate="deck"] .crate-scene,
+  body[data-crate="playing"] .crate-scene {
+    transform: translateY(-100%);
+  }
+
+  body[data-crate="playing"] .crate-scene {
+    visibility: hidden;
+  }
+
+  body[data-crate="deck"] .turntable-column,
+  body[data-crate="playing"] .turntable-column {
+    transform: none;
+  }
+
+  .deck-heading {
+    width: min(74vh, 660px);
+  }
+
+  /* Scoped so it outranks vinyl.css, which loads later. */
+  .turntable-column .turntable {
+    flex: none;
+    width: min(74vh, 660px);
+    margin: 0;
+  }
+
+  .notes-jump,
+  .collection-return {
+    display: none;
+  }
+
+  /* --- The box set --- */
+  .crate-box {
+    --box: min(54cqh, 440px);
+    display: block;
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    top: 46%;
+    width: var(--box);
+    aspect-ratio: 1;
+    perspective: 1600px;
+    transform: translate(-50%, -50%);
+    transition: transform var(--spill) var(--ease-in-out);
+  }
+
+  /* Tipped over on its side, mouth toward the pile. */
+  body:is([data-crate="pile"], [data-crate="deck"], [data-crate="playing"]) .crate-box {
+    transform: translate(-50%, -50%) translate(-31cqw, 16cqh) rotate(-84deg) scale(.7);
+  }
+
+  .crate-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .crate-card.is-dragging {
+    cursor: grabbing;
+  }
+
+  .crate-card.is-settling {
+    transition: transform 620ms var(--ease-out);
+  }
+
+  /* Physical object: a fixed palette in both themes, like the sleeves. */
+  .crate-face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow: 0 22px 44px var(--shadow), 0 2px 6px var(--shadow), inset 0 0 0 1px #00000026;
+  }
+
+  /* The cover: Rio's mirror selfie, edged in crimson, titled above his head. */
+  .crate-front {
+    color: #ffffff;
+    background: #4b5b55;
+  }
+
+  .crate-cover {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  .crate-front::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid #dc143c;
+    pointer-events: none;
+  }
+
+  /* Inside the mirror, over the plain wall between the sign and his head. */
+  .crate-heading {
+    position: absolute;
+    top: 30%;
+    left: 52%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--box) * .014);
+    white-space: nowrap;
+    text-shadow: 0 1px 2px #000000b3, 0 0 calc(var(--box) * .05) #00000080;
+    transform: translateX(-50%);
+  }
+
+  .crate-catalog {
+    position: absolute;
+    top: 6%;
+    left: 7%;
+    font: calc(var(--box) * .024) var(--mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    opacity: .85;
+  }
+
+  .crate-title {
+    font: bold calc(var(--box) * .12) / 1 var(--display);
+    letter-spacing: -.05em;
+  }
+
+  .crate-sub {
+    font: calc(var(--box) * .025) var(--mono);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+  }
+
+  /* Back cover portrait, beside the greeting. */
+  .crate-portrait {
+    position: absolute;
+    top: 10%;
+    right: 9%;
+    width: 30%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 0 calc(var(--box) * .008) #f4f4f4, 0 0 0 calc(var(--box) * .014) #dc143c;
+    pointer-events: none;
+  }
+
+  .crate-back {
+    justify-content: center;
+    gap: calc(var(--box) * .03);
+    padding: 10% 10% 9%;
+    color: #111111;
+    background: #f4f4f4;
+    transform: rotateY(180deg);
+  }
+
+  .crate-back .crate-catalog {
+    color: #6b6b6b;
+  }
+
+  .crate-hello {
+    font: calc(var(--box) * .11) / .95 var(--display);
+    letter-spacing: -.04em;
+  }
+
+  .crate-hello em {
+    color: #dc143c;
+  }
+
+  .crate-subtitle {
+    font: italic calc(var(--box) * .038) / 1.4 var(--display);
+    color: #5a5a5a;
+  }
+
+  .crate-bio {
+    font: calc(var(--box) * .034) / 1.55 var(--body);
+  }
+
+  .crate-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--box) * .015);
+  }
+
+  .crate-tags span {
+    padding: .3em .6em;
+    border: 1px solid #cfcfcf;
+    font: calc(var(--box) * .024) var(--mono);
+  }
+
+  .crate-note {
+    font: italic calc(var(--box) * .036) var(--display);
+    color: #b3102f;
+  }
+
+  /* --- Scroll cue --- */
+  .crate-cue {
+    display: flex;
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: 4%;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 18px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: .62rem var(--mono);
+    letter-spacing: .32em;
+    text-transform: uppercase;
+    transform: translateX(-50%);
+    transition: opacity var(--dur-ui) var(--ease-out), color var(--dur-micro) var(--ease-out);
+  }
+
+  .crate-cue:hover {
+    color: var(--accent-ink);
+  }
+
+  .crate-cue-line {
+    position: relative;
+    width: 1px;
+    height: 40px;
+    background: var(--line);
+  }
+
+  .crate-cue-line::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -2px;
+    width: 5px;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--accent);
+    animation: crate-cue 1.6s var(--ease-in-out) infinite;
+  }
+
+  @keyframes crate-cue {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+
+    30% {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+      transform: translateY(34px);
+    }
+  }
+
+  body:is([data-crate="pile"], [data-crate="deck"], [data-crate="playing"]) .crate-cue {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  body:is([data-crate="pile"], [data-crate="deck"], [data-crate="playing"]) .crate-cue-line::after {
+    animation: none;
+  }
+
+  /* --- The pile: five records half out of their sleeves, plus decoys --- */
+  .crate-scene .collection {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .crate-scene .collection-heading,
+  .crate-scene .sleeve-list li:first-child,
+  .crate-scene .selection-dot {
+    display: none;
+  }
+
+  .crate-scene .sleeve-list {
+    display: block;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .crate-scene .sleeve-list li,
+  .crate-decoys span {
+    --size: clamp(118px, 21cqh, 176px);
+    position: absolute;
+    left: calc(var(--x) * 1%);
+    top: calc(var(--y) * 1%);
+    width: var(--size);
+    /* Packed inside the standing box (also the look before index.js runs). */
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(calc((50 - var(--x)) * 1cqw), calc((46 - var(--y)) * 1cqh)) scale(.3);
+    transition:
+      transform var(--spill) var(--ease-out) calc(var(--i) * 40ms),
+      opacity 360ms var(--ease-out) calc(var(--i) * 40ms);
+  }
+
+  /* Spilled out of the tipped box. */
+  body:is([data-crate="pile"], [data-crate="deck"], [data-crate="playing"]) .crate-scene .sleeve-list li,
+  body:is([data-crate="pile"], [data-crate="deck"], [data-crate="playing"]) .crate-decoys span {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(calc(var(--r) * 1deg));
+    transition-delay: calc(200ms + var(--i) * 70ms);
+  }
+
+  .crate-scene .sleeve-list li {
+    pointer-events: auto;
+  }
+
+  .crate-scene .sleeve-list li:hover,
+  .crate-scene .sleeve-list li:focus-within {
+    z-index: 2;
+  }
+
+  /* Art-directed mess: centre (% of the scene), turn, and spill order. */
+  .crate-scene .sleeve-list li:nth-child(2) { --x: 45; --y: 28; --r: -8; --i: 0; }
+  .crate-scene .sleeve-list li:nth-child(3) { --x: 64; --y: 21; --r: 6; --i: 2; }
+  .crate-scene .sleeve-list li:nth-child(4) { --x: 81; --y: 40; --r: -4; --i: 4; }
+  .crate-scene .sleeve-list li:nth-child(5) { --x: 54; --y: 63; --r: 11; --i: 1; }
+  .crate-scene .sleeve-list li:nth-child(6) { --x: 73; --y: 73; --r: -13; --i: 3; }
+  .crate-decoys span:nth-child(1) { --x: 52; --y: 44; --r: 14; --i: 0; }
+  .crate-decoys span:nth-child(2) { --x: 70; --y: 49; --r: -20; --i: 1; }
+  .crate-decoys span:nth-child(3) { --x: 88; --y: 66; --r: 25; --i: 2; }
+
+  .crate-scene .sleeve {
+    display: block;
+    position: relative;
+    padding: 0;
+  }
+
+  /* Scoped so it outranks vinyl.css, which loads later. */
+  .crate-scene .sleeve-art {
+    width: 100%;
+  }
+
+  .crate-scene .art-name {
+    font-size: calc(var(--size) * .085);
+  }
+
+  .crate-scene .art-catalog {
+    font-size: .4rem;
+  }
+
+  /* The record, half out of its sleeve; hover pulls it further out. */
+  .crate-scene .sleeve::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 4%;
+    left: 4%;
+    width: 92%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, var(--label) 0 25%, #0b0b0b 26% 29%, transparent 30%),
+      repeating-radial-gradient(circle, #141414 0 1px, #262626 1px 3px);
+    box-shadow: 0 6px 14px var(--shadow);
+    transform: translateX(46%);
+    transition: transform var(--dur-ui) var(--ease-out);
+  }
+
+  .crate-scene .sleeve:focus-visible::before {
+    transform: translateX(72%) rotate(40deg);
+  }
+
+  /* An empty sleeve: its record is on the turntable, or on its way home. */
+  .crate-scene .sleeve[aria-current]::before,
+  .crate-scene .sleeve.is-returning::before {
+    visibility: hidden;
+  }
+
+  .crate-scene .sleeve-caption {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    pointer-events: none;
+  }
+
+  .crate-scene .sleeve:focus-visible .sleeve-caption {
+    opacity: 1;
+    transform: none;
+  }
+
+  .crate-decoys {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .crate-decoys span {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle, #1c1c1c 0 24%, #0b0b0b 25% 28%, transparent 29%),
+      repeating-radial-gradient(circle, #141414 0 1px, #232323 1px 3px);
+    box-shadow: 0 8px 18px var(--shadow);
+  }
+
+  .crate-hint {
+    display: block;
+    position: absolute;
+    z-index: 2;
+    right: 6%;
+    bottom: 6%;
+    font: italic 1.05rem var(--display);
+    color: var(--muted);
+    opacity: 0;
+    transition: opacity var(--dur-ui) var(--ease-out);
+  }
+
+  body[data-crate="pile"] .crate-hint {
+    opacity: 1;
+    transition-delay: 900ms;
+  }
+
+  /* Scrolling down at the pile: an exaggerated wobble, and the hint jumps. */
+  .crate-scene.is-nudging .sleeve-list li,
+  .crate-scene.is-nudging .crate-decoys span {
+    animation: crate-wobble 760ms var(--ease-out) calc(var(--i) * 45ms) both;
+  }
+
+  .crate-scene.is-nudging .crate-hint {
+    color: var(--accent-ink);
+    animation: crate-hint 760ms var(--ease-out) both;
+  }
+
+  @keyframes crate-wobble {
+    0%,
+    100% {
+      transform: translate(-50%, -50%) rotate(calc(var(--r) * 1deg));
+    }
+
+    18% {
+      transform: translate(-50%, calc(-50% - 26px)) rotate(calc(var(--r) * 1deg - 11deg)) scale(1.07);
+    }
+
+    42% {
+      transform: translate(-50%, calc(-50% + 8px)) rotate(calc(var(--r) * 1deg + 8deg)) scale(.98);
+    }
+
+    66% {
+      transform: translate(-50%, calc(-50% - 6px)) rotate(calc(var(--r) * 1deg - 3deg));
+    }
+  }
+
+  @keyframes crate-hint {
+    25% {
+      transform: translateY(-14px) scale(1.14);
+    }
+
+    55% {
+      transform: translateY(4px) scale(.98);
+    }
+
+    80% {
+      transform: translateY(-3px);
+    }
+  }
+
+  /* --- Playing: the liner notes over the giant record --- */
+  .liner-notes {
+    display: none;
+  }
+
+  body[data-crate="playing"] .liner-notes,
+  body.crate-notes-in .liner-notes {
+    display: block;
+    position: relative;
+    z-index: 1;
+    width: min(68ch, 46%);
+    margin-left: 44%;
+    padding: 104px 0 64px;
+    border-left: 0;
+    animation: crate-notes-in var(--dur-reveal) var(--ease-out) 250ms both;
+  }
+
+  @keyframes crate-notes-in {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+
+  .record-panel {
+    scroll-margin-top: 104px;
+  }
+
+  /* The giant record: off the left edge, about two thirds visible. */
+  .backdrop-vinyl {
+    --disc: 140vh;
+    position: fixed;
+    z-index: 0;
+    top: calc(50vh - var(--disc) / 2);
+    left: calc(var(--disc) / -3);
+    width: var(--disc);
+    height: var(--disc);
+    --dim: .12;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 450ms var(--ease-out), visibility 0s linear 450ms;
+  }
+
+  [data-theme="dark"] .backdrop-vinyl {
+    --dim: .32;
+  }
+
+  .backdrop-vinyl.is-on {
+    opacity: var(--dim);
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  /* Painted (nearly invisibly) during the needle drop, so the zoom can hand
+     over to it without a slow first frame. */
+  .backdrop-vinyl.is-warming {
+    opacity: .001;
+    visibility: visible;
+    transition: none;
+  }
+
+  /* Dark theme: the vinyl reads as a lighter black with a faint crimson sheen
+     in its grooves (never a rim). The sheen stays still while the disc turns. */
+  [data-theme="dark"] .backdrop-spin .record {
+    background: #262626;
+  }
+
+  [data-theme="dark"] .backdrop-vinyl::after,
+  [data-theme="dark"] .turntable-column .record-surface::after,
+  [data-theme="dark"] .crate-ghost .record-surface::after {
+    content: "";
+    position: absolute;
+    inset: 2%;
+    border-radius: 50%;
+    background: conic-gradient(from 25deg, transparent 0deg, #dc143c1f 40deg, transparent 85deg, transparent 195deg, #dc143c17 230deg, transparent 280deg);
+    -webkit-mask: radial-gradient(circle, transparent 0 21%, #000000 22%);
+    mask: radial-gradient(circle, transparent 0 21%, #000000 22%);
+    pointer-events: none;
+  }
+
+  [data-theme="dark"] .crate-scene .sleeve::before {
+    background:
+      radial-gradient(circle, var(--label) 0 25%, #0b0b0b 26% 29%, transparent 30%),
+      conic-gradient(from 25deg, transparent 0deg, #dc143c1f 40deg, transparent 85deg, transparent 195deg, #dc143c17 230deg, transparent 280deg),
+      repeating-radial-gradient(circle, #1d1d1d 0 1px, #333333 1px 3px);
+  }
+
+  [data-theme="dark"] .crate-decoys span {
+    background:
+      radial-gradient(circle, #262626 0 24%, #0b0b0b 25% 28%, transparent 29%),
+      conic-gradient(from 200deg, transparent 0deg, #dc143c1c 40deg, transparent 85deg, transparent 195deg, #dc143c14 230deg, transparent 280deg),
+      repeating-radial-gradient(circle, #1b1b1b 0 1px, #2f2f2f 1px 3px);
+  }
+
+  .backdrop-spin {
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+    /* 33⅓ rpm; runs only while music plays (app.js sets body[data-playback]). */
+    animation: backdrop-spin 1.8s linear infinite paused;
+  }
+
+  body[data-playback="playing"] .backdrop-spin {
+    animation-play-state: running;
+  }
+
+  .backdrop-vinyl.is-rewinding .backdrop-spin {
+    animation-direction: reverse;
+    animation-duration: .45s;
+    animation-play-state: running;
+  }
+
+  @keyframes backdrop-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Lighter while the camera zooms: no tonearm shadow to re-render. */
+  .turntable-column.is-zooming .tonearm {
+    filter: none;
+  }
+
+  /* The turntable's corners in flight between the deck and the footer. */
+  .crate-corner {
+    position: fixed;
+    z-index: 30;
+    border: solid var(--accent);
+    pointer-events: none;
+  }
+
+  .crate-corner.is-top {
+    border-width: 1px 0 0 1px;
+    transform-origin: 0 0;
+  }
+
+  .crate-corner.is-bottom {
+    border-width: 0 1px 1px 0;
+    transform-origin: 100% 100%;
+  }
+
+  /* --- Footer player: takes the motto's place while a record plays ---
+     footer[data-deck] is set by index.js: "arriving" rolls the motto away and
+     holds the player's frame; "playing" fades the controls in. */
+  .footer-motto {
+    transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out);
+  }
+
+  .footer:is([data-deck="arriving"], [data-deck="playing"]) .footer-motto {
+    opacity: 0;
+    transform: translateY(-110%);
+  }
+
+  .footer-player {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 8px;
+    translate: -50% -50%;
+    visibility: hidden;
+    transition: visibility 0s linear 320ms;
+  }
+
+  .footer:is([data-deck="arriving"], [data-deck="playing"]) .footer-player {
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  .footer-player>* {
+    opacity: 0;
+    transform: translateY(60%);
+    transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out);
+  }
+
+  .footer[data-deck="playing"] .footer-player>* {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Its frame: the turntable's own crimson corners, landed. */
+  .footer-player::before,
+  .footer-player::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: solid var(--accent);
+  }
+
+  .footer-player::before {
+    top: -6px;
+    left: -6px;
+    border-width: 1px 0 0 1px;
+  }
+
+  .footer-player::after {
+    right: -6px;
+    bottom: -6px;
+    border-width: 0 1px 1px 0;
+  }
+
+  .footer.is-morphing .footer-player::before,
+  .footer.is-morphing .footer-player::after {
+    visibility: hidden;
+  }
+
+  .footer-player .deck-panel {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .footer-player .record-caption {
+    flex-direction: row-reverse;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+  }
+
+  .footer-player .record-caption>div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .footer-player .record-caption .eyebrow {
+    font-size: .55rem;
+  }
+
+  .footer-player .record-caption p {
+    max-width: 10rem;
+    overflow: hidden;
+    color: var(--ink);
+    font-size: .82rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .footer-player .record-mark {
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+
+  .footer-player .interaction-controls {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    padding-top: 0;
+  }
+
+  .footer-player .audio-spectrum {
+    flex: 0 0 2.75rem;
+    height: 1.1rem;
+  }
+
+  .footer-player .playback-buttons {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .footer-player .playback-button {
+    min-height: 28px;
+    padding: .15rem .55rem;
+    font-size: .6rem;
+  }
+
+  /* One Play/Pause toggle: whichever applies is shown. */
+  .footer-player [data-play][aria-pressed="true"],
+  .footer-player .playback-buttons:not(:has([data-play][aria-pressed="true"])) [data-stop] {
+    display: none;
+  }
+
+  /* Still announced (role=status); the button states show it visually. */
+  .footer-player .audio-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .player-eject {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+  }
+
+  /* Muted is easy to spot. */
+  #player-mute[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  /* "Eject first": the eject controls shake and a note pops up. */
+  [data-eject].is-nudging {
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    animation: crate-shake 620ms var(--ease-out);
+  }
+
+  @keyframes crate-shake {
+    15% {
+      transform: translateX(-11px) rotate(-3deg);
+    }
+
+    30% {
+      transform: translateX(10px) rotate(2deg);
+    }
+
+    45% {
+      transform: translateX(-7px) rotate(-1deg);
+    }
+
+    60% {
+      transform: translateX(5px);
+    }
+
+    78% {
+      transform: translateX(-2px);
+    }
+  }
+
+  .crate-toast {
+    position: fixed;
+    z-index: 25;
+    left: 50%;
+    bottom: 64px;
+    translate: -50% 0;
+    margin: 0;
+    padding: 10px 14px;
+    color: var(--on-ink);
+    background: var(--ink);
+    font: .7rem var(--mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+  }
+
+  .crate-toast:empty {
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+  }
 }
 
-/* Hover peek: mouse only, so a tap never leaves a record hanging out. */
+/* Hover: mouse only, so a tap never leaves a record hanging out. */
 @media (min-width: 1100px) and (min-height: 560px) and (hover: hover) {
-  .header-sleeves .sleeve:hover::before {
-    transform: translateY(55%);
+  .crate-scene .sleeve:hover::before {
+    transform: translateX(72%) rotate(40deg);
+  }
+
+  .crate-scene .sleeve:hover .sleeve-caption {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -1301,7 +2002,10 @@ body[data-playback="scratching"] .status-dot {
 
   .collection,
   .turntable-column,
-  .header-sleeves,
+  .crate-scene,
+  .footer-player,
+  .backdrop-vinyl,
+  .crate-toast,
   .skip-link,
   .interaction-controls {
     display: none;

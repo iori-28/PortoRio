@@ -16,13 +16,23 @@
   <meta property="og:type" content="website">
   <title>PortoRio — The Developer's Discography</title>
   <link rel="icon" href="assets/record.svg" type="image/svg+xml">
-  <!-- Cache-busting: when you publish CSS/JS changes, change every ?v=20261205c on this page
+  <!-- Cache-busting: when you publish CSS/JS changes, change every ?v=20261210c on this page
        (and in detail_PJ.html / detail_exp.html) to a new value, e.g. today's date. -->
-  <link rel="stylesheet" href="css/theme.css?v=20261205c">
-  <link rel="stylesheet" href="css/index.css?v=20261205c">
-  <link rel="stylesheet" href="css/vinyl.css?v=20261205c">
-  <link rel="stylesheet" href="css/playback.css?v=20261205c">
-  <script src="js/app.js?v=20261205c" defer></script>
+  <link rel="stylesheet" href="css/theme.css?v=20261210c">
+  <link rel="stylesheet" href="css/index.css?v=20261210c">
+  <link rel="stylesheet" href="css/vinyl.css?v=20261210c">
+  <link rel="stylesheet" href="css/playback.css?v=20261210c">
+  <script src="js/app.js?v=20261210c" defer></script>
+  <!-- Without JavaScript the desktop crate cannot open: show the liner notes instead. -->
+  <noscript>
+    <style>
+      @media (min-width: 1100px) and (min-height: 560px) {
+        .listening-room { overflow-y: auto !important; }
+        .crate-scene, .turntable-column { display: none !important; }
+        .liner-notes { display: block !important; width: min(68ch, 90%); margin-inline: auto !important; padding: 64px 0 !important; }
+      }
+    </style>
+  </noscript>
 </head>
 
 <body data-record="home">
@@ -32,10 +42,6 @@
       <a class="wordmark" href="#home" aria-label="PortoRio home"><img src="assets/record.svg" width="29" height="29"
           alt="">PortoRio<span class="edition">VOL. 02</span></a>
       <span class="header-note">An independent developer's collection</span>
-      <!-- Desktop split view: index.js moves the sleeve collection here. -->
-      <div class="header-sleeves" id="header-sleeves" hidden>
-        <p class="sleeve-readout" id="sleeve-readout" aria-hidden="true"></p>
-      </div>
       <div class="nav-actions">
         <button type="button" class="theme-toggle" data-theme-toggle aria-label="Dark theme" aria-pressed="false"
           title="Toggle dark theme" hidden><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
@@ -49,6 +55,38 @@
   <main class="page-width" id="main">
     <h1 class="sr-only">PortoRio — the developer's discography of Rio Rasyha Syadzily</h1>
     <div class="listening-room" id="listening-room" data-state="ready">
+      <!-- Desktop crate (css/index.css, js/index.js): the box set, then the spilled
+           pile of sleeves. Elsewhere this wrapper is display: contents and the
+           crate-only parts stay hidden. -->
+      <div class="crate-scene" id="crate-scene">
+        <div class="crate-box" id="crate-box">
+          <div class="crate-card" id="crate-card">
+            <div class="crate-face crate-front">
+              <img class="crate-cover" src="assets/pfp/RIO_fuji2-880.webp"
+                alt="Rio taking a selfie in a round street mirror, beside a red railway mascot" width="880" height="880"
+                decoding="async" fetchpriority="high">
+              <span class="crate-heading"><span class="crate-title">PortoRio</span><span class="crate-sub">The developer's
+                  discography</span></span>
+            </div>
+            <div class="crate-face crate-back" aria-hidden="true">
+              <span class="crate-catalog">01 — The Introduction</span>
+              <img class="crate-portrait" src="assets/pfp/POTORIO-480.webp" alt="" width="480" height="480"
+                loading="lazy" decoding="async">
+              <p class="crate-hello">Hello,<br>I'm <em>Rio.</em></p>
+              <p class="crate-subtitle">A curious mind. A developer in the making.</p>
+              <p class="crate-bio">Rio Rasyha Syadzily, an Informatics Engineering student and aspiring full-stack
+                developer turning ideas into functional digital experiences.</p>
+              <p class="crate-tags"><span>Web development</span><span>Mobile apps</span><span>Full-stack</span></p>
+              <p class="crate-note">All codes lead to Hello World!</p>
+            </div>
+          </div>
+          <button type="button" class="crate-flip-button sr-only" aria-controls="crate-card"
+            aria-pressed="false">Turn the box set over</button>
+        </div>
+        <button type="button" class="crate-cue" id="crate-cue"><span class="crate-cue-label">Scroll</span><span
+            class="crate-cue-line" aria-hidden="true"></span><span class="sr-only">to open the box and spill the
+            records</span></button>
+        <div class="crate-decoys" aria-hidden="true"><span></span><span></span><span></span></div>
       <nav class="collection" aria-label="Vinyl collection">
         <div class="collection-heading">
           <h2 class="eyebrow">The collection</h2>
@@ -93,6 +131,8 @@
           </li>
         </ol>
       </nav>
+        <p class="crate-hint" id="crate-hint">Pick a record to play</p>
+      </div>
       <div class="turntable-column">
         <div class="deck-heading"><span class="eyebrow"><span class="status-dot" aria-hidden="true"></span>On the
             turntable</span><span class="mono">STEREO / 33⅓</span>
@@ -465,7 +505,6 @@
         </section>
         <a class="collection-return text-link" href="#sleeve-list">Back to the collection</a>
       </div>
-      <span class="read-progress" aria-hidden="true"></span>
     </div>
     <p class="sr-only" id="selection-status" role="status" aria-live="polite" aria-atomic="true">
     </p>
@@ -475,13 +514,23 @@
     </noscript>
   </main>
   <footer class="page-width footer"><span>© <span id="year">2026</span> Rio Rasyha Syadzily</span><span
-      class="footer-motto">Made of curiosity. Pressed in code.</span><a href="https://github.com/iori-28"
+      class="footer-motto">Made of curiosity. Pressed in code.</span><div class="footer-player" id="footer-player"
+      aria-label="Now playing" role="group" hidden>
+      <!-- Desktop crate: index.js moves the record caption and playback controls here. -->
+      <button type="button" class="playback-button" id="player-mute" aria-pressed="false">Mute</button>
+      <a class="playback-button player-eject" href="#home" data-eject><span aria-hidden="true">⏏</span> Eject</a>
+    </div><a href="https://github.com/iori-28"
       target="_blank" rel="noopener noreferrer">GitHub </a><a
       href="https://www.linkedin.com/in/rio-rasyha-syadzily-9418a536b" target="_blank"
       rel="noopener noreferrer">LinkedIn </a>
     <button type="button" class="music-credits-button" id="music-credits-open" aria-haspopup="dialog"
       aria-controls="music-credits" hidden>&#9834; Music Credits</button>
   </footer>
+  <!-- Desktop crate: the giant record behind the liner notes. -->
+  <div class="backdrop-vinyl" id="backdrop-vinyl" aria-hidden="true" hidden>
+    <div class="backdrop-spin"></div>
+  </div>
+  <p class="crate-toast" id="crate-toast" role="status" aria-live="polite" hidden></p>
   <dialog class="music-credits" id="music-credits" aria-modal="true" aria-labelledby="music-credits-title">
     <div class="credits-heading">
       <div>
