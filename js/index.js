@@ -252,43 +252,21 @@ window.mountPortorioHome = () => {
     listen(surface, "click", (event) => {
       if (controller.suppressClick) { event.preventDefault(); event.stopPropagation(); controller.suppressClick = false; }
     }, { capture: true });
-    const records = new Map(sleeves.map((sleeve, index) => [sleeve.dataset.record, {
+    const records = new Map(sleeves.map((sleeve) => [sleeve.dataset.record, {
       sleeve,
       panel: panels.find((panel) => panel.id === sleeve.dataset.record),
       title: sleeve.querySelector(".sleeve-caption > span:last-child").textContent
     }]));
-    // Catalogue numbers. The desktop crate has no 03 Tech Stack record, so
-    // there the others close the gap (01–05); phones keep 01–06.
+    // Catalogue numbers follow the sleeves' order (01–05).
     const numberOf = (id) => {
-      const shown = sleeves.filter((sleeve) => !(crateView.matches && sleeve.dataset.record === "skills"));
-      const index = Math.max(0, shown.findIndex((sleeve) => sleeve.dataset.record === id));
+      const index = Math.max(0, sleeves.findIndex((sleeve) => sleeve.dataset.record === id));
       return { number: String(index + 1).padStart(2, "0"), side: String.fromCharCode(65 + index) };
     };
-    function renumber() {
-      const swap = (node, text) => {
-        if (!node) return;
-        node.dataset.original ??= node.textContent;
-        node.textContent = text ?? node.dataset.original;
-      };
-      sleeves.forEach((sleeve) => {
-        const id = sleeve.dataset.record;
-        const keep = !crateView.matches || id === "skills";
-        const { number, side } = numberOf(id);
-        swap(sleeve.querySelector(".art-catalog"), keep ? null : `PR—0${number}`);
-        swap(sleeve.querySelector(".sleeve-number"), keep ? null : `${number} / SIDE ${side}`);
-        const catalog = records.get(id).panel?.querySelector(".panel-catalog");
-        if (catalog) {
-          catalog.dataset.original ??= catalog.textContent;
-          swap(catalog, keep ? null : catalog.dataset.original.replace(/^\d+/, number));
-        }
-      });
-    }
     const aliases = { about: "home", competitions: "experience" };
     const resolve = (hash) => {
       const id = hash.replace(/^#/, "");
-      const found = records.has(id) ? id : (Object.hasOwn(aliases, id) ? aliases[id] : "home");
-      // 03 Tech Stack is retired on desktop: a shared #skills link opens the box.
-      return found === "skills" && crateView.matches ? "home" : found;
+      // Unknown links (including the retired #skills) open 01 Main.
+      return records.has(id) ? id : (Object.hasOwn(aliases, id) ? aliases[id] : "home");
     };
     let active = resolve(location.hash);
     let requested = { id: active, focus: false };
@@ -369,12 +347,31 @@ window.mountPortorioHome = () => {
       gallery.scrollBy({ left: target.left - bounds.left - (bounds.width - target.width) / 2, behavior: "instant" });
     }
 
-    async function animateRecord(keyframes, duration) {
+    async function animateRecord(keyframes, duration, easing = "cubic-bezier(.22,.7,.25,1)") {
       if (skipTransition || motionPreference.matches || document.hidden || !recordMotion.animate) return;
-      animation = recordMotion.animate(keyframes, { duration, easing: "cubic-bezier(.22,.7,.25,1)", fill: "forwards" });
+      animation = recordMotion.animate(keyframes, { duration, easing, fill: "forwards" });
       try { await animation.finished; } catch { /* Cancellation still commits the requested content. */ }
       animation.cancel();
       animation = null;
+    }
+
+    // Glide so the whole turntable is on screen (between the top bar and the
+    // bottom bar); resolves once it is there.
+    function bringDeckIntoView() {
+      const deck = document.querySelector(".turntable");
+      if (!deck) return Promise.resolve();
+      const box = deck.getBoundingClientRect();
+      const top = document.getElementById("navbar")?.getBoundingClientRect().bottom ?? 0;
+      const bottom = document.querySelector(".collection")?.getBoundingClientRect().top ?? innerHeight;
+      if (box.top >= top && box.bottom <= bottom) return Promise.resolve();
+      const instant = skipTransition || motionPreference.matches;
+      window.scrollTo({ top: Math.max(0, scrollY + box.top - top - 12), behavior: instant ? "instant" : "smooth" });
+      if (instant) return Promise.resolve();
+      return new Promise((resolve) => {
+        const done = () => { clearTimeout(timer); window.removeEventListener("scrollend", done); resolve(); };
+        const timer = setTimeout(done, 900);
+        window.addEventListener("scrollend", done, { once: true });
+      });
     }
 
     function focusNotes(id) {
@@ -396,29 +393,35 @@ window.mountPortorioHome = () => {
             await crate.switchTo(requested.id);
             continue;
           }
-          setState("returning");
-          await animateRecord([
-            { transform: "none", opacity: 1 },
-            { transform: "translateY(-10px) scale(1.025)", opacity: 1, offset: .2 },
-            { transform: sleevePosition(active, true), opacity: 1, offset: .8 },
-            { transform: sleevePosition(active), opacity: 0 }
-          ], 230);
-          if (disposed) return;
+          // Mobile (and any screen without the crate): bring the turntable into
+          // view, send the playing record home to its sleeve in the bottom
+          // bar, then lift the new one out of its sleeve onto the platter and
+          // drop the needle as it lands (about 1.2 s; instant with reduced motion).
           const next = requested.id;
-          revealSleeve(next);
-          showRecord(next);
-          setState("extracting");
-          const extracted = sleevePosition(next, true);
+          engine.preload(next);
+          await bringDeckIntoView();
+          if (disposed) return;
+          setState("returning");
+          // The needle lifts with the record.
+          if (["loading", "starting", "playing", "scratching"].includes(engine.state)) engine.stop();
           await animateRecord([
-            { transform: sleevePosition(next), opacity: 0 },
-            { transform: extracted, opacity: 1 }
-          ], 120);
+            { transform: "none" },
+            { transform: "translateY(-14px) scale(1.03)", offset: .2 },
+            { transform: sleevePosition(active) }
+          ], 500, "cubic-bezier(.5,0,.75,0)");
+          if (disposed) return;
+          const landing = requested.id;
+          revealSleeve(landing);
+          showRecord(landing, { audio: false });
           setState("placing");
           await animateRecord([
-            { transform: extracted, opacity: 1 },
-            { transform: "translateY(-5px) scale(1.02)", opacity: 1, offset: .8 },
-            { transform: "none", opacity: 1 }
-          ], 260);
+            { transform: sleevePosition(landing) },
+            { transform: "translateY(-12px) scale(1.025)", offset: .78 },
+            { transform: "none" }
+          ], 700, "cubic-bezier(.3,.6,.35,1)");
+          if (disposed) return;
+          if (engine.section === landing) void engine.play();
+          else engine.select(landing);
         }
       } catch {
         // Core navigation also works if a browser cannot animate a record.
@@ -491,8 +494,6 @@ window.mountPortorioHome = () => {
       if (document.hidden) finishTransition();
     });
     listen(window, "pagehide", finishTransition);
-    renumber();
-    listen(crateView, "change", () => { renumber(); paintNumbers(active); });
     const crate = createCrate({ room, records, showRecord, recordMotion, getActive: () => active });
     disposeCollection = () => { disposed = true; animation?.cancel(); controller.enabled = false; controller.stop(); crate.dispose(); };
     // The crate's box and pile are silent: no soundtrack until a record lands.
@@ -990,8 +991,6 @@ window.mountPortorioHome = () => {
       document.body.classList.add("crate-instant");
       requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("crate-instant")));
       parts.forEach((part) => { part.hidden = false; });
-      // Tech Stack has no record on desktop (e.g. after widening a phone-sized window).
-      if (getActive() === "skills") showRecord("home", { audio: false });
       const id = getActive();
       if (id === "home") {
         // The box and pile are silent.
@@ -1056,42 +1055,6 @@ window.mountPortorioHome = () => {
         cancelAnimationFrame(leanFrame);
       }
     };
-  }
-
-  function initializeSkills() {
-    const skills = document.querySelector(".skills-grid");
-    if (!skills) return;
-    skills.classList.add("skills-interactive");
-    skills.querySelectorAll(".skill-card").forEach((card) => {
-      const toggle = card.querySelector(".skill-toggle");
-      if (!toggle) return;
-      toggle.hidden = false;
-      let pinned = false;
-      const show = (visible) => {
-        card.classList.toggle("logos-visible", visible);
-        toggle.setAttribute("aria-pressed", String(visible));
-        toggle.textContent = `${visible ? "Hide" : "Show"} logos ${visible ? "−" : "+"}`;
-      };
-      listen(card, "pointerenter", (event) => {
-        if (event.pointerType === "mouse") show(true);
-      });
-      listen(card, "pointerleave", (event) => {
-        if (event.pointerType === "mouse" && !pinned && !card.contains(document.activeElement)) show(false);
-      });
-      listen(card, "focusin", () => {
-        if (toggle.matches(":focus-visible")) show(true);
-      });
-      listen(card, "focusout", (event) => {
-        if (!card.contains(event.relatedTarget) && !pinned) show(false);
-      });
-      listen(card, "click", () => {
-        pinned = !card.classList.contains("logos-visible");
-        show(pinned);
-      });
-      listen(card, "keydown", (event) => {
-        if (event.key === "Escape") { pinned = false; show(false); }
-      });
-    });
   }
 
   // Business card: drag to turn it in 3D, like LinkedIn's card; on release it
@@ -1232,7 +1195,6 @@ window.mountPortorioHome = () => {
 
   initializeCollection();
   initializeToolRows();
-  initializeSkills();
   initializeBusinessCard();
   return () => { lifetime.abort(); disposeCollection(); };
 };

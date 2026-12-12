@@ -6,7 +6,6 @@
   const tracks = {
     home: { src: "assets/audio/main/Classicals.de+-+Vivaldi+-+The+Four+Seasons+-+Spring+-+Violin+Concerto+in+E+major,+Op.+8,+No.+1,+RV.+269.mp3", sectionTitle: "Main", title: "The Four Seasons: Spring, Violin Concerto in E major, Op. 8 No. 1, RV 269", composer: "Antonio Vivaldi", performer: "John Harrison, https://johnharrison.cc", license: "https://creativecommons.org/licenses/by-nc/4.0/" },
     projects: { src: "assets/audio/projects/Classicals.de - Mozart - Marriage of Figaro.mp3", sectionTitle: "Projects Discography", title: "The Marriage of Figaro", composer: "Wolfgang Amadeus Mozart", performer: "The Czech National Symphony Orchestra", license: "https://creativecommons.org/publicdomain/mark/1.0/" },
-    skills: { src: "assets/audio/techStack/Classicals.de - Grieg - Peer Gynt Suite No. 1, Op. 46 - I. Morning.mp3", sectionTitle: "Tech Stack", title: "Peer Gynt Suite No. 1, Op. 46 - I. Morning", composer: "Edvard Grieg", performer: "The Czech National Symphony Orchestra", license: "https://creativecommons.org/publicdomain/mark/1.0/" },
     studies: { src: "assets/audio/studies/Classicals.de - Ravel - Jeux d'eau - M. 30.mp3", sectionTitle: "Studies", title: "Jeux d'eau - M. 30", composer: "Maurice Ravel", performer: "Gregor Quendel", license: "https://creativecommons.org/licenses/by-nc/4.0/" },
     experience: { src: "assets/audio/experience/Classicals.de - Mozart - Sonata in E Minor, K 304, for Piano and Violin - Performed by the Park Sisters.mp3", sectionTitle: "Experience", title: "Sonata in E Minor, K 304, for Piano and Violin", composer: "Wolfgang Amadeus Mozart", performer: "The Park Sisters (Mi-Young Park, Violin & Pong-Hi Park, Piano)", license: "https://creativecommons.org/licenses/by-sa/4.0/" },
     contact: { src: "assets/audio/contact/Classicals.de - Bach - Notebook for Anna Magdalena - No. 4, Minuet in G major - BWV Anh 114 (1725) - Arranged for Piano - Concert Grand Mix.mp3", sectionTitle: "Contact", title: "Bach - Notebook for Anna Madgalena", composer: "Johann Sebastian Bach", performer: "Gregor Quendel", license: "https://creativecommons.org/licenses/by-nc/4.0/" }
@@ -18,6 +17,10 @@
     };
   }
   const wrap = (value, duration) => Number.isFinite(value) && Number.isFinite(duration) && duration > 0 ? ((value % duration) + duration) % duration : 0;
+  // Where the mute choice is kept: across visits on the desktop crate (keep
+  // the query in sync with crateView in js/app.js), for this visit elsewhere.
+  const muteStore = () => matchMedia("(min-width: 1100px) and (min-height: 560px)").matches ? localStorage : sessionStorage;
+
   class AudioEngine extends EventTarget {
     constructor() {
       super();
@@ -33,12 +36,13 @@
       this.cache = new Map();
       this.message = "Stopped";
       // A visitor who mutes keeps that choice: later records start silently.
-      try { this.muted = localStorage.getItem("portorio-muted") === "1"; } catch { this.muted = false; }
+      // Desktop remembers it across visits; mobile only for this visit.
+      try { this.muted = muteStore().getItem("portorio-muted") === "1"; } catch { this.muted = false; }
     }
     level() { return this.muted ? 0 : .35; }
     setMuted(muted) {
       this.muted = Boolean(muted);
-      try { localStorage.setItem("portorio-muted", this.muted ? "1" : "0"); } catch { /* Not remembered. */ }
+      try { muteStore().setItem("portorio-muted", this.muted ? "1" : "0"); } catch { /* Not remembered. */ }
       if (this.gain) {
         const now = this.context.currentTime;
         this.gain.gain.cancelScheduledValues(now);

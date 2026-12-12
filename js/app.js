@@ -52,8 +52,7 @@
   const crateView = matchMedia("(min-width: 1100px) and (min-height: 560px)");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-  // Labels of the records that have detail pages, numbered as on the desktop
-  // crate (01–05: Tech Stack has no record there).
+  // Labels of the records that have detail pages (01–05, as on the sleeves).
   const recordLabels = {
     projects: { title: "The Discography", side: "B", number: "02" },
     studies: { title: "The Origins", side: "C", number: "03" },
@@ -233,6 +232,8 @@
     const play = controls.querySelector("[data-play]");
     const stop = controls.querySelector("[data-stop]");
     const retry = controls.querySelector("[data-retry]");
+    // Mobile only (css hides it on desktop, whose footer player has its own).
+    const mute = controls.querySelector("[data-mute]");
     const status = controls.querySelector("[data-audio-status]");
     const arm = document.getElementById("tonearm-body");
     const spectrum = controls.querySelector("[data-spectrum]");
@@ -338,6 +339,10 @@
       play.setAttribute("aria-pressed", String(active));
       stop.disabled = !arm && !engine.intent && ["stopped", "stopping"].includes(engine.state);
       retry.hidden = engine.state !== "error";
+      if (mute) {
+        mute.textContent = engine.muted ? "Unmute" : "Mute";
+        mute.setAttribute("aria-pressed", String(engine.muted));
+      }
       status.textContent = `${engine.tracks[engine.section]?.sectionTitle || "Record"} · ${engine.message}`;
       controls.dataset.playback = engine.state;
       document.body.dataset.playback = engine.state;
@@ -447,6 +452,7 @@
       }
     }
     retry.addEventListener("click", () => void engine.play(), { signal: lifetime.signal });
+    mute?.addEventListener("click", () => engine.setMuted(!engine.muted), { signal: lifetime.signal });
     stop.addEventListener("click", () => engine.stop(), { signal: lifetime.signal });
     engine.addEventListener("change", update, { signal: lifetime.signal });
     document.addEventListener("visibilitychange", update, { signal: lifetime.signal });

@@ -632,3 +632,19 @@
     transform: translate(-50%, 0);
   }
 }
+
+/* The in-page players' Mute is for mobile: on desktop the footer player has
+   its own, and these players dock beside it. */
+@media (min-width: 1100px) and (min-height: 560px) {
+  [data-mute] {
+    display: none;
+  }
+}
+
+/* Mobile: muted is easy to spot (as the desktop footer's Mute). */
+@media not all and (min-width: 1100px) and (min-height: 560px) {
+  [data-mute][aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+}

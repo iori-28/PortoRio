@@ -1,14 +1,13 @@
 # Local soundtracks
 
 Main and Projects recordings have been supplied locally; their files are preserved.
-The other four recordings still need to be supplied. Use recordings you own or are
+The other three recordings still need to be supplied. Use recordings you own or are
 licensed to redistribute:
 
 | Section | Default file |
 | --- | --- |
 | Main | Existing recording under `main/` (exact path in configuration) |
 | Projects and every project detail | Existing recording under `projects/` (exact path in configuration) |
-| Tech Stack | `techstack.mp3` |
 | Studies | `studies.mp3` |
 | Experience | `experience.mp3` |
 | Contact | `contact.mp3` |

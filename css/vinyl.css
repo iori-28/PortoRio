@@ -11,11 +11,6 @@
   --label-ink: #f2f2f2;
 }
 
-[data-record="skills"] {
-  --label: #f0f0f0;
-  --label-ink: #111111;
-}
-
 [data-record="studies"] {
   --label: #6b6b6b;
   --label-ink: #ffffff;
@@ -107,15 +102,6 @@
   left: 33%;
   background: repeating-linear-gradient(90deg, #4a4a4a 0 9px, transparent 9px 14px);
   transform: skewY(-21deg);
-}
-
-.art-skills .art-shape {
-  width: 62%;
-  height: 62%;
-  top: 13%;
-  right: 9%;
-  border-radius: 50%;
-  background: repeating-linear-gradient(0deg, #b0b0b0 0 2px, transparent 2px 7px);
 }
 
 .art-studies .art-shape {

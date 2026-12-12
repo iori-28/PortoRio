@@ -460,3 +460,12 @@ nav {
     margin-top: 72px;
   }
 }
+
+/* Mobile, single column: the information card comes right after the main
+   image (projects) or the player (experience, studies), above the Overview.
+   Wider layouts already show it beside the content. */
+@media (max-width: 850px) {
+  .project-layout>.project-sidebar {
+    order: -1;
+  }
+}
