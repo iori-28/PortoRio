@@ -255,14 +255,40 @@ window.mountPortorioHome = () => {
     const records = new Map(sleeves.map((sleeve, index) => [sleeve.dataset.record, {
       sleeve,
       panel: panels.find((panel) => panel.id === sleeve.dataset.record),
-      title: sleeve.querySelector(".sleeve-caption > span:last-child").textContent,
-      number: String(index + 1).padStart(2, "0"),
-      side: String.fromCharCode(65 + index)
+      title: sleeve.querySelector(".sleeve-caption > span:last-child").textContent
     }]));
+    // Catalogue numbers. The desktop crate has no 03 Tech Stack record, so
+    // there the others close the gap (01–05); phones keep 01–06.
+    const numberOf = (id) => {
+      const shown = sleeves.filter((sleeve) => !(crateView.matches && sleeve.dataset.record === "skills"));
+      const index = Math.max(0, shown.findIndex((sleeve) => sleeve.dataset.record === id));
+      return { number: String(index + 1).padStart(2, "0"), side: String.fromCharCode(65 + index) };
+    };
+    function renumber() {
+      const swap = (node, text) => {
+        if (!node) return;
+        node.dataset.original ??= node.textContent;
+        node.textContent = text ?? node.dataset.original;
+      };
+      sleeves.forEach((sleeve) => {
+        const id = sleeve.dataset.record;
+        const keep = !crateView.matches || id === "skills";
+        const { number, side } = numberOf(id);
+        swap(sleeve.querySelector(".art-catalog"), keep ? null : `PR—0${number}`);
+        swap(sleeve.querySelector(".sleeve-number"), keep ? null : `${number} / SIDE ${side}`);
+        const catalog = records.get(id).panel?.querySelector(".panel-catalog");
+        if (catalog) {
+          catalog.dataset.original ??= catalog.textContent;
+          swap(catalog, keep ? null : catalog.dataset.original.replace(/^\d+/, number));
+        }
+      });
+    }
     const aliases = { about: "home", competitions: "experience" };
     const resolve = (hash) => {
       const id = hash.replace(/^#/, "");
-      return records.has(id) ? id : (Object.hasOwn(aliases, id) ? aliases[id] : "home");
+      const found = records.has(id) ? id : (Object.hasOwn(aliases, id) ? aliases[id] : "home");
+      // 03 Tech Stack is retired on desktop: a shared #skills link opens the box.
+      return found === "skills" && crateView.matches ? "home" : found;
     };
     let active = resolve(location.hash);
     let requested = { id: active, focus: false };
@@ -291,10 +317,7 @@ window.mountPortorioHome = () => {
       });
       document.body.dataset.record = id;
       document.getElementById("record-title").textContent = entry.title.replace(" ", "\n");
-      document.getElementById("record-side").textContent = `SIDE ${entry.side}`;
-      document.getElementById("record-number").textContent = entry.number;
-      document.getElementById("record-catalog").textContent = `PR—0${entry.number} · ORIGINAL PRESSING`;
-      document.getElementById("playing-side").textContent = `Side ${entry.side} · Record ${entry.number}`;
+      paintNumbers(id);
       document.getElementById("playing-title").textContent = entry.title;
       document.getElementById("notes-jump").href = `#${id}`;
       surface.setAttribute("aria-label", `${entry.title} vinyl`);
@@ -304,6 +327,14 @@ window.mountPortorioHome = () => {
       if (audio) engine.select(id);
       controller.reset();
       if (restoreFocus) entry.panel.querySelector("h2").focus({ preventScroll: true });
+    }
+
+    function paintNumbers(id) {
+      const { number, side } = numberOf(id);
+      document.getElementById("record-side").textContent = `SIDE ${side}`;
+      document.getElementById("record-number").textContent = number;
+      document.getElementById("record-catalog").textContent = `PR—0${number} · ORIGINAL PRESSING`;
+      document.getElementById("playing-side").textContent = `Side ${side} · Record ${number}`;
     }
 
     function sleevePosition(id, extracted = false) {
@@ -434,12 +465,14 @@ window.mountPortorioHome = () => {
     });
     listen(document.getElementById("sleeve-list"), "keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-      const index = sleeves.indexOf(event.target.closest(".sleeve"));
+      // Only the sleeves on show (the desktop crate hides 01 and 03).
+      const shown = sleeves.filter((sleeve) => sleeve.getClientRects().length);
+      const index = shown.indexOf(event.target.closest(".sleeve"));
       if (index < 0) return;
       event.preventDefault();
-      const next = event.key === "Home" ? 0 : event.key === "End" ? sleeves.length - 1 :
-        (index + (["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1) + sleeves.length) % sleeves.length;
-      sleeves[next].focus();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? shown.length - 1 :
+        (index + (["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1) + shown.length) % shown.length;
+      shown[next].focus();
     });
     listen(window, "hashchange", () => {
       const hash = location.hash.slice(1);
@@ -458,6 +491,8 @@ window.mountPortorioHome = () => {
       if (document.hidden) finishTransition();
     });
     listen(window, "pagehide", finishTransition);
+    renumber();
+    listen(crateView, "change", () => { renumber(); paintNumbers(active); });
     const crate = createCrate({ room, records, showRecord, recordMotion, getActive: () => active });
     disposeCollection = () => { disposed = true; animation?.cancel(); controller.enabled = false; controller.stop(); crate.dispose(); };
     // The crate's box and pile are silent: no soundtrack until a record lands.
@@ -484,19 +519,17 @@ window.mountPortorioHome = () => {
     const decoys = scene?.querySelector(".crate-decoys");
     const collection = scene?.querySelector(".collection");
     const deck = room.querySelector(".turntable-column");
-    const panel = room.querySelector(".deck-panel");
     const notesJump = document.getElementById("notes-jump");
     const notes = document.getElementById("liner-notes");
     const footer = document.querySelector(".footer");
     const player = document.getElementById("footer-player");
-    const mute = document.getElementById("player-mute");
     const toast = document.getElementById("crate-toast");
     const backdrop = document.getElementById("backdrop-vinyl");
     const spin = backdrop?.querySelector(".backdrop-spin");
     const skip = document.querySelector(".skip-link");
     const ejects = [...document.querySelectorAll("[data-eject]")];
-    const ready = Boolean(scene && box && card && flipButton && cue && hint && decoys && collection && deck && panel &&
-      notesJump && notes && footer && player && mute && toast && backdrop && spin);
+    const ready = Boolean(scene && box?.querySelector(".crate-tilt") && card && flipButton && cue && hint && decoys && collection && deck &&
+      notesJump && notes && footer && player && toast && backdrop && spin);
     const idle = { on: () => false, start() { }, switchTo: async () => { }, focus() { }, nudgeEject() { }, dispose() { } };
     if (!ready) return idle;
 
@@ -527,7 +560,44 @@ window.mountPortorioHome = () => {
       notes.inert = next !== "playing";
       player.inert = next !== "playing";
       if (skip) skip.textContent = next === "playing" ? "Skip to liner notes" : "Skip to the records";
+      if (next !== "box") leanTo(0, 0);
     }
+
+    // --- Hover tilt: the standing box leans toward the mouse (up to 10°) and
+    // a light sheen slides across the cover. Eased per frame; the loop stops
+    // once it settles. Uses the `rotate` property, so it composes with the
+    // box's own resting tilt and tip (css: .crate-tilt). ---
+    const tilt = box.querySelector(".crate-tilt");
+    let aim = { x: 0, y: 0 };
+    const lean = { x: 0, y: 0 };
+    let leanFrame = 0;
+    let leanTime = 0;
+    function renderLean(now) {
+      leanFrame = 0;
+      const dt = Math.min((now - (leanTime || now)) / 1000, .05);
+      leanTime = now;
+      const follow = 1 - Math.exp(-6 * dt);
+      lean.x += (aim.x - lean.x) * follow;
+      lean.y += (aim.y - lean.y) * follow;
+      const amount = Math.min(1, Math.hypot(lean.x, lean.y));
+      // Face the cursor: right turns about Y, down tips about X (negative).
+      tilt.style.rotate = amount < .002 ? "" : `${(-lean.y).toFixed(3)} ${lean.x.toFixed(3)} 0 ${(amount * 10).toFixed(2)}deg`;
+      box.style.setProperty("--gx", lean.x.toFixed(3));
+      box.style.setProperty("--gy", lean.y.toFixed(3));
+      if (Math.abs(aim.x - lean.x) + Math.abs(aim.y - lean.y) > .002) leanFrame = requestAnimationFrame(renderLean);
+      else leanTime = 0;
+    }
+    function leanTo(x, y) {
+      aim = { x, y };
+      leanFrame ||= requestAnimationFrame(renderLean);
+    }
+    const clampUnit = (value) => Math.max(-1, Math.min(1, value));
+    listen(window, "pointermove", (event) => {
+      if (!on() || stage !== "box" || event.pointerType !== "mouse" || motionPreference.matches) return;
+      leanTo(clampUnit(event.clientX / innerWidth * 2 - 1), clampUnit(event.clientY / innerHeight * 2 - 1));
+    });
+    listen(document.documentElement, "mouseleave", () => leanTo(0, 0));
+    listen(motionPreference, "change", () => leanTo(0, 0));
 
     // --- The box set: drag or click turns it over (like the business card) ---
     let angle = 0;
@@ -583,7 +653,7 @@ window.mountPortorioHome = () => {
       // Spilling from the back cover turns the box to its front on the way down.
       settleCard(true);
       setStage("pile");
-      lock(1100);
+      lock(1250);
     }
     function pack() {
       if (stage !== "pile") return;
@@ -698,7 +768,7 @@ window.mountPortorioHome = () => {
     // --- Pick: glide down, land, needle drop, then the record becomes the page ---
     async function play(id) {
       // A shared link arriving at the box: spill first, then pick from the pile.
-      if (stage === "box") { spill(); await wait(1300); }
+      if (stage === "box") { spill(); await wait(1350); }
       // Start fetching the song now, so the needle can drop the moment it lands.
       engine.preload(id);
       const from = discOf(id);
@@ -736,6 +806,7 @@ window.mountPortorioHome = () => {
       clearZoom();
       setStage("playing");
       document.body.classList.remove("crate-notes-in");
+      tipEject();
     }
 
     // --- Camera zoom between the deck and the background record ---
@@ -893,43 +964,34 @@ window.mountPortorioHome = () => {
       }
     }
 
-    function nudgeEject() {
+    function nudgeEject(message = "Eject first ⏏", duration = 1800) {
       clearTimeout(toastTimer);
       ejects.forEach((button) => { button.classList.remove("is-nudging"); void button.offsetWidth; button.classList.add("is-nudging"); });
-      toast.textContent = "Eject first ⏏";
+      toast.textContent = message;
       toastTimer = setTimeout(() => {
         toast.textContent = "";
         ejects.forEach((button) => button.classList.remove("is-nudging"));
-      }, 1800);
+      }, duration);
     }
 
-    // --- Footer player: one Play/Pause toggle (css shows whichever applies) ---
-    const playButton = panel.querySelector("[data-play]");
-    const stopButton = panel.querySelector("[data-stop]");
-    const stopLabel = [stopButton.textContent, stopButton.getAttribute("aria-label")];
-    // Keep keyboard focus on the toggle when its other half takes over.
-    listen(engine, "change", () => {
-      const focused = document.activeElement;
-      if ((focused === playButton || focused === stopButton) && !focused.offsetParent) {
-        (focused === playButton ? stopButton : playButton).focus({ preventScroll: true });
-      }
-    });
+    // The first record a visitor plays: point out the way back, once.
+    function tipEject() {
+      try {
+        if (localStorage.getItem("portorio-eject-tip")) return;
+        localStorage.setItem("portorio-eject-tip", "1");
+      } catch { return; }
+      nudgeEject("⏏ Eject to go back to the crate", 4200);
+    }
 
-    const syncMute = () => {
-      mute.setAttribute("aria-pressed", String(engine.muted));
-      mute.textContent = engine.muted ? "Unmute" : "Mute";
-    };
-    listen(mute, "click", () => engine.setMuted(!engine.muted));
-    listen(engine, "change", syncMute);
-
+    // The footer player's controls (docking, Play/Pause, Mute) are wired by
+    // app.js, which shares them with the detail pages.
     function enter() {
       // Apply the first stage without gliding there.
       document.body.classList.add("crate-instant");
       requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("crate-instant")));
       parts.forEach((part) => { part.hidden = false; });
-      mute.before(panel);
-      stopButton.textContent = "❚❚ Pause";
-      stopButton.setAttribute("aria-label", "Pause record");
+      // Tech Stack has no record on desktop (e.g. after widening a phone-sized window).
+      if (getActive() === "skills") showRecord("home", { audio: false });
       const id = getActive();
       if (id === "home") {
         // The box and pile are silent.
@@ -946,7 +1008,6 @@ window.mountPortorioHome = () => {
         footer.dataset.deck = "playing";
         setStage("playing");
       }
-      syncMute();
     }
     function leave() {
       ghosts.forEach((ghost) => ghost.remove());
@@ -955,9 +1016,6 @@ window.mountPortorioHome = () => {
       parts.forEach((part) => { part.hidden = true; });
       backdrop.classList.remove("is-on", "is-rewinding", "is-warming");
       backdrop.style.rotate = "";
-      notesJump.before(panel);
-      [stopButton.textContent] = stopLabel;
-      stopButton.setAttribute("aria-label", stopLabel[1]);
       clearTimeout(morphTimer);
       delete footer.dataset.deck;
       footer.classList.remove("is-morphing");
@@ -968,6 +1026,13 @@ window.mountPortorioHome = () => {
       scene.classList.remove("is-nudging");
       angle = 0;
       settleCard();
+      cancelAnimationFrame(leanFrame);
+      leanFrame = 0;
+      aim = { x: 0, y: 0 };
+      Object.assign(lean, aim);
+      tilt.style.rotate = "";
+      box.style.removeProperty("--gx");
+      box.style.removeProperty("--gy");
       if (skip) skip.textContent = "Skip to liner notes";
       stage = null;
       delete document.body.dataset.crate;
@@ -988,6 +1053,7 @@ window.mountPortorioHome = () => {
         clearTimeout(nudgeTimer);
         clearTimeout(morphTimer);
         cancelAnimationFrame(flipFrame);
+        cancelAnimationFrame(leanFrame);
       }
     };
   }
@@ -1152,7 +1218,20 @@ window.mountPortorioHome = () => {
     lifetime.signal.addEventListener("abort", () => cancelAnimationFrame(frame));
   }
 
+  // Desktop cards: each project's tools (and the known tools of some sessions
+  // and studies) as a row of logos on the right of the card.
+  function initializeToolRows() {
+    if (typeof window.portorioToolRow !== "function") return;
+    const split = (text) => text.split("·").map((tool) => tool.trim()).filter(Boolean);
+    document.querySelectorAll(".track").forEach((track) => {
+      const tech = track.querySelector(".track-tech");
+      if (tech) track.append(window.portorioToolRow(split(tech.textContent)));
+    });
+    document.querySelectorAll(".liner-entry[data-credits]").forEach((entry) => entry.append(window.portorioToolRow(split(entry.dataset.credits))));
+  }
+
   initializeCollection();
+  initializeToolRows();
   initializeSkills();
   initializeBusinessCard();
   return () => { lifetime.abort(); disposeCollection(); };

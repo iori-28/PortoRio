@@ -1,4 +1,4 @@
-# Little spec — 11 December 2026
+# Little spec — 12 December 2026
 
 Scope for tomorrow's session on branch `v2`. Settled with Rio on 10 Dec 2026.
 

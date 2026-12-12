@@ -1,0 +1,634 @@
+/* Shared by every page (never media-toggled during in-app navigation):
+   the footer, and on desktop the giant background record and the footer
+   player. Home adds the crate scene (index.css); detail pages place the
+   record on the right (detail.css). Keep the query in sync with crateView
+   in js/app.js and js/index.js. */
+
+.footer {
+  width: min(1440px, calc(100% - 36px));
+  margin-inline: auto;
+  margin-top: 48px;
+  padding-block: 22px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 10px 23px;
+  flex-wrap: wrap;
+  font: .6rem/1.8 var(--mono);
+  color: var(--muted);
+}
+
+.footer>span:first-child {
+  flex-basis: 100%;
+}
+
+.footer-motto {
+  display: none;
+}
+
+.footer a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  transition: color var(--dur-micro) var(--ease-out);
+}
+
+.footer a:hover {
+  color: var(--accent-ink);
+}
+
+@media (min-width: 600px) {
+  .footer {
+    width: min(1440px, calc(100% - 64px));
+  }
+
+  .footer>span:first-child {
+    flex-basis: auto;
+    margin-right: auto;
+  }
+}
+
+@media (min-width: 1100px) {
+  .footer {
+    width: min(1440px, calc(100% - 88px));
+  }
+
+  .footer-motto {
+    display: block;
+    margin-right: auto;
+  }
+}
+
+/* Technology logos drawn as masks filled with currentColor, so they follow
+   the theme: one-colour files from assets/tech/mono (see its README), plus
+   the custom one-colour symbols in assets/tech. */
+[data-logo="androidstudio"] {
+  --logo: url("../assets/tech/mono/androidstudio.svg");
+}
+
+[data-logo="angular"] {
+  --logo: url("../assets/tech/mono/angular.svg");
+}
+
+[data-logo="aseprite"] {
+  --logo: url("../assets/tech/aseprite.svg");
+}
+
+[data-logo="bootstrap"] {
+  --logo: url("../assets/tech/mono/bootstrap.svg");
+}
+
+[data-logo="capacitor"] {
+  --logo: url("../assets/tech/mono/capacitor.svg");
+}
+
+[data-logo="csharp"] {
+  --logo: url("../assets/tech/mono/csharp.svg");
+}
+
+[data-logo="css3"] {
+  --logo: url("../assets/tech/mono/css.svg");
+}
+
+[data-logo="html5"] {
+  --logo: url("../assets/tech/mono/html5.svg");
+}
+
+[data-logo="ionic"] {
+  --logo: url("../assets/tech/mono/ionic.svg");
+}
+
+[data-logo="javascript"] {
+  --logo: url("../assets/tech/mono/javascript.svg");
+}
+
+[data-logo="laravel"] {
+  --logo: url("../assets/tech/mono/laravel.svg");
+}
+
+[data-logo="local-storage"] {
+  --logo: url("../assets/tech/local-storage.svg");
+}
+
+[data-logo="mysql"] {
+  --logo: url("../assets/tech/mono/mysql.svg");
+}
+
+[data-logo="php"] {
+  --logo: url("../assets/tech/mono/php.svg");
+}
+
+[data-logo="pixel-art"] {
+  --logo: url("../assets/tech/pixel-art.svg");
+}
+
+[data-logo="python"] {
+  --logo: url("../assets/tech/mono/python.svg");
+}
+
+[data-logo="rails"] {
+  --logo: url("../assets/tech/mono/rubyonrails.svg");
+}
+
+[data-logo="rpgmaker"] {
+  --logo: url("../assets/tech/rpgmaker.svg");
+}
+
+[data-logo="ruby"] {
+  --logo: url("../assets/tech/mono/ruby.svg");
+}
+
+[data-logo="tailwindcss"] {
+  --logo: url("../assets/tech/mono/tailwindcss.svg");
+}
+
+[data-logo="unity"] {
+  --logo: url("../assets/tech/mono/unity.svg");
+}
+
+.tech-logo {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: var(--logo) center / contain no-repeat;
+  mask: var(--logo) center / contain no-repeat;
+}
+
+/* Tools (desktop only): a logo row in the home cards (index.css places it)
+   and the grouped Stack in the detail pages' information card. */
+.tool-row,
+.stack-card {
+  display: none;
+}
+
+@media (min-width: 1100px) and (min-height: 560px) {
+  /* Above the background record, which never shows through the footer. */
+  .footer {
+    grid-row: 2;
+    position: relative;
+    z-index: 1;
+    margin-top: 0;
+    padding-block: 6px;
+    background: var(--bg);
+    /* Full-bleed: the background spans the whole window, not just the page
+       width (otherwise the giant record shows in the side margins, and in the
+       light theme the footer looks notched). Clipped above the footer's top. */
+    box-shadow: 0 0 0 100vmax var(--bg);
+    clip-path: inset(0 -100vmax -100vmax);
+  }
+
+  .footer a,
+  .footer .music-credits-button {
+    min-height: 36px;
+  }
+
+  /* GitHub and LinkedIn live in the Contact record; phones keep them here. */
+  .footer>a {
+    display: none;
+  }
+
+  /* The giant record: off the left edge, about two thirds visible. */
+  .backdrop-vinyl {
+    --disc: 140vh;
+    position: fixed;
+    z-index: 0;
+    top: calc(50vh - var(--disc) / 2);
+    left: calc(var(--disc) / -3);
+    width: var(--disc);
+    height: var(--disc);
+    --dim: .12;
+    /* Detail pages break long words anywhere; a label never does. */
+    overflow-wrap: normal;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 450ms var(--ease-out), visibility 0s linear 450ms;
+  }
+
+  [data-theme="dark"] .backdrop-vinyl {
+    --dim: .32;
+  }
+
+  /* Detail pages: the mirror image, off the right edge. */
+  .backdrop-vinyl.is-right {
+    left: auto;
+    right: calc(var(--disc) / -3);
+  }
+
+  /* The same record on every page: it glides between the two edges when the
+     page changes (View Transitions, app.js). */
+  .backdrop-vinyl.is-on {
+    view-transition-name: backdrop-record;
+    opacity: var(--dim);
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  /* Painted (nearly invisibly) during the needle drop, so the zoom can hand
+     over to it without a slow first frame. */
+  .backdrop-vinyl.is-warming {
+    opacity: .001;
+    visibility: visible;
+    transition: none;
+  }
+
+  /* Dark theme: the vinyl reads as a lighter black with a faint crimson sheen
+     in its grooves (never a rim). The sheen stays still while the disc turns. */
+  [data-theme="dark"] .backdrop-spin .record {
+    background: #262626;
+  }
+
+  [data-theme="dark"] .backdrop-vinyl::after,
+  [data-theme="dark"] .turntable-column .record-surface::after,
+  [data-theme="dark"] .crate-ghost .record-surface::after {
+    content: "";
+    position: absolute;
+    inset: 2%;
+    border-radius: 50%;
+    background: conic-gradient(from 25deg, transparent 0deg, #dc143c1f 40deg, transparent 85deg, transparent 195deg, #dc143c17 230deg, transparent 280deg);
+    -webkit-mask: radial-gradient(circle, transparent 0 21%, #000000 22%);
+    mask: radial-gradient(circle, transparent 0 21%, #000000 22%);
+    pointer-events: none;
+  }
+
+
+  .backdrop-spin {
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+    /* 33⅓ rpm; runs only while music plays (app.js sets body[data-playback]). */
+    animation: backdrop-spin 1.8s linear infinite paused;
+  }
+
+  body[data-playback="playing"] .backdrop-spin {
+    animation-play-state: running;
+  }
+
+  .backdrop-vinyl.is-rewinding .backdrop-spin {
+    animation-direction: reverse;
+    animation-duration: .45s;
+    animation-play-state: running;
+  }
+
+  @keyframes backdrop-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* The turntable's corners in flight between the deck and the footer. */
+  .crate-corner {
+    position: fixed;
+    z-index: 30;
+    border: solid var(--accent);
+    pointer-events: none;
+  }
+
+  .crate-corner.is-top {
+    border-width: 1px 0 0 1px;
+    transform-origin: 0 0;
+  }
+
+  .crate-corner.is-bottom {
+    border-width: 0 1px 1px 0;
+    transform-origin: 100% 100%;
+  }
+
+  /* --- Footer player: takes the motto's place while a record plays ---
+     footer[data-deck] is set by index.js: "arriving" rolls the motto away and
+     holds the player's frame; "playing" fades the controls in. */
+  .footer-motto {
+    transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out);
+  }
+
+  .footer:is([data-deck="arriving"], [data-deck="playing"]) .footer-motto {
+    opacity: 0;
+    transform: translateY(-110%);
+  }
+
+  .footer-player {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 8px;
+    translate: -50% -50%;
+    visibility: hidden;
+    transition: visibility 0s linear 320ms;
+  }
+
+  .footer:is([data-deck="arriving"], [data-deck="playing"]) .footer-player {
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  .footer-player>* {
+    opacity: 0;
+    transform: translateY(60%);
+    transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out);
+  }
+
+  .footer[data-deck="playing"] .footer-player>* {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Its frame: the turntable's own crimson corners, landed. */
+  .footer-player::before,
+  .footer-player::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: solid var(--accent);
+  }
+
+  .footer-player::before {
+    top: -6px;
+    left: -6px;
+    border-width: 1px 0 0 1px;
+  }
+
+  .footer-player::after {
+    right: -6px;
+    bottom: -6px;
+    border-width: 0 1px 1px 0;
+  }
+
+  .footer.is-morphing .footer-player::before,
+  .footer.is-morphing .footer-player::after {
+    visibility: hidden;
+  }
+
+  .footer-player .deck-panel {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* Complete here (not only overrides): detail pages do not load index.css. */
+  .footer-player .record-caption {
+    display: flex;
+    align-items: center;
+    flex-direction: row-reverse;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+  }
+
+  .footer-player .record-caption>div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .footer-player .record-caption .eyebrow {
+    color: var(--muted);
+    font: .55rem/1.6 var(--mono);
+    letter-spacing: .09em;
+    text-transform: uppercase;
+  }
+
+  .footer-player .record-caption p {
+    max-width: 10rem;
+    overflow: hidden;
+    margin: 0;
+    color: var(--ink);
+    font: .82rem/1.2 var(--display);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .footer-player .record-mark {
+    color: var(--accent);
+    font: 1.1rem/1 var(--display);
+  }
+
+  .footer-player :is(.interaction-controls, .detail-playback) {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    padding-top: 0;
+  }
+
+  /* Detail pages dock their own Play/Stop block here. */
+  .footer-player .detail-playback {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .footer-player .audio-spectrum {
+    flex: 0 0 2.75rem;
+    width: 2.75rem;
+    height: 1.1rem;
+    margin: 0;
+  }
+
+  .footer-player .playback-buttons {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .footer-player .playback-button {
+    min-height: 28px;
+    padding: .15rem .55rem;
+    font-size: .6rem;
+  }
+
+  /* One Play/Pause toggle: whichever applies is shown. */
+  .footer-player [data-play][aria-pressed="true"],
+  .footer-player .playback-buttons:not(:has([data-play][aria-pressed="true"])) [data-stop] {
+    display: none;
+  }
+
+  /* Still announced (role=status); the button states show it visually. */
+  .footer-player .audio-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .player-eject {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+  }
+
+  /* Muted is easy to spot. */
+  #player-mute[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  /* "Eject first": the eject controls shake and a note pops up. */
+  [data-eject].is-nudging {
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    animation: crate-shake 620ms var(--ease-out);
+  }
+
+  @keyframes crate-shake {
+    15% {
+      transform: translateX(-11px) rotate(-3deg);
+    }
+
+    30% {
+      transform: translateX(10px) rotate(2deg);
+    }
+
+    45% {
+      transform: translateX(-7px) rotate(-1deg);
+    }
+
+    60% {
+      transform: translateX(5px);
+    }
+
+    78% {
+      transform: translateX(-2px);
+    }
+  }
+
+  .crate-toast {
+    position: fixed;
+    z-index: 25;
+    left: 50%;
+    bottom: 64px;
+    translate: -50% 0;
+    margin: 0;
+    padding: 10px 14px;
+    color: var(--on-ink);
+    background: var(--ink);
+    font: .7rem var(--mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+  }
+
+  .crate-toast:empty {
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+  }
+
+  ::view-transition-group(backdrop-record) {
+    animation-duration: 900ms;
+    animation-timing-function: var(--ease-in-out);
+  }
+
+  .tool-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 9px 11px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tool {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-width: 16px;
+    height: 16px;
+    color: var(--muted);
+    transition: color var(--dur-micro) var(--ease-out);
+  }
+
+  .tool .tech-logo {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* With a logo, the name is a label that shows on hover. */
+  .tool:not(.is-plain) .tool-name {
+    position: absolute;
+    bottom: calc(100% + 7px);
+    left: 50%;
+    padding: 2px 6px;
+    color: var(--bg);
+    background: var(--ink);
+    font: .5rem/1.4 var(--mono);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-50%, 3px);
+    transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    pointer-events: none;
+  }
+
+  /* Without one, the name itself sits in the row. */
+  .tool.is-plain .tool-name {
+    font: .5rem/1 var(--mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+
+  .stack-card {
+    display: block;
+    margin-top: 6px;
+  }
+
+  .stack-group {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .stack-group h4 {
+    margin: 0 0 9px;
+    color: var(--accent-ink);
+    font: .62rem/1.4 var(--mono);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+
+  .stack-group ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Like the old Tech Stack tags: logo + name. */
+  .stack-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: .78rem;
+  }
+
+  .stack-tag .tech-logo {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (min-width: 1100px) and (min-height: 560px) and (hover: hover) {
+  .tool:hover {
+    color: var(--accent);
+  }
+
+  .tool:hover .tool-name {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

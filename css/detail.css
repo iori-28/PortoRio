@@ -184,11 +184,7 @@ nav {
   min-height: 200px;
 }
 
-footer {
-  color: var(--muted);
-  border-top-color: var(--line);
-  font: .65rem/1.8 "Courier New", monospace;
-}
+/* The footer is shared with the home page: css/crate.css. */
 
 .skip-link {
   position: fixed;
@@ -336,4 +332,131 @@ footer {
   font: .7rem/1.6 var(--mono);
   letter-spacing: .14em;
   text-transform: uppercase;
+}
+
+/* Back link: "Back to Projects" in the top bar; "← Projects" on the desktop crate. */
+.back-arrow {
+  display: none;
+}
+
+/* Desktop crate (shared pieces in css/crate.css): no top bar, a floating back
+   link and theme toggle, the content column left of centre, the record off the
+   right edge, and the home page's footer with its player always in view.
+   Keep the query in sync with crateView in js/app.js. */
+@media (min-width: 1100px) and (min-height: 560px) {
+  html {
+    scroll-padding-top: 96px;
+  }
+
+  nav {
+    position: fixed;
+    top: 16px;
+    left: 24px;
+    right: 24px;
+    z-index: 20;
+    height: auto;
+    border: 0;
+    background: none;
+    pointer-events: none;
+  }
+
+  nav .nav-inner {
+    width: auto;
+    height: auto;
+  }
+
+  nav .logo {
+    display: none;
+  }
+
+  nav .nav-actions {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  nav :is(.back-button, .theme-toggle) {
+    background: var(--bg);
+    pointer-events: auto;
+  }
+
+  /* The toggle's quiet chrome, as a pill. */
+  .back-button {
+    gap: 9px;
+    height: 44px;
+    min-height: 0;
+    padding: 0 18px 0 15px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    color: var(--ink);
+    font: .62rem var(--mono);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    transition: border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+  }
+
+  .back-button:hover {
+    border-color: var(--accent);
+  }
+
+  .back-button:focus-visible {
+    outline-offset: 3px;
+  }
+
+  .back-arrow {
+    display: inline;
+    color: var(--accent);
+    font: 1rem/1 var(--body);
+    transition: transform var(--dur-micro) var(--ease-out);
+  }
+
+  .back-button:hover .back-arrow {
+    transform: translateX(-3px);
+  }
+
+  .back-long {
+    display: none;
+  }
+
+  /* Mirror of the home notes (right of centre): the column ends at 56%. */
+  .project-hero .container,
+  main.container {
+    width: min(760px, calc(56% - 64px));
+    margin-left: max(64px, calc(56% - 760px));
+  }
+
+  .project-hero,
+  main.container {
+    position: relative;
+    z-index: 1;
+  }
+
+  .project-hero {
+    padding: 104px 0 40px;
+  }
+
+  /* One column; the information card (with the grouped Stack) leads, and
+     replaces the Tech Stack section. */
+  .project-layout {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .project-sidebar {
+    position: static;
+    order: -1;
+    margin-bottom: 50px;
+  }
+
+  .detail-section:has(> #projectTech) {
+    display: none;
+  }
+
+  /* The home footer, always in view, so the player is too. */
+  .footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: 72px;
+  }
 }

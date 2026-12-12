@@ -22,6 +22,9 @@ window.mountPortorioDetail = () => {
       overview:
         "Proculus is an E-Procurement platform designed to support tender and procurement processes between administrators and vendors. The system consists of a web-based admin dashboard, vendor web application, and vendor mobile application.",
 
+      // The same tools grouped by area (desktop Project Information card).
+      stack: [["Backend", ["Laravel", "PHP", "Laravel Sanctum"]], ["Web", ["Tailwind CSS", "Bootstrap", "JavaScript"]], ["Mobile", ["Ionic Angular"]], ["Database", ["MySQL"]]],
+
       tech: [
         "Laravel",
         "PHP",
@@ -125,6 +128,9 @@ window.mountPortorioDetail = () => {
       overview:
         "Hibitty is an Android habit tracking application focused on helping users manage daily habits through habit tracking, daily check-ins, and a streak system. The application is designed to work offline without requiring an internet connection.",
 
+      // The same tools grouped by area (desktop Project Information card).
+      stack: [["Mobile", ["Ionic Angular", "JavaScript", "Capacitor", "Android Studio"]], ["Storage", ["Local Storage"]]],
+
       tech: [
         "Ionic Angular",
         "JavaScript",
@@ -214,6 +220,9 @@ window.mountPortorioDetail = () => {
 
       overview:
         "Echoes of Gaia: The Living World is a 2D team project built for GEMASTIK XIX 2026. As team leader, I set the core concept and creative direction, split the work across the team, and coordinated progress through the competition timeline.",
+
+      // The same tools grouped by area (desktop Project Information card).
+      stack: [["Game", ["Unity", "Unity 2D", "C#"]], ["Design", ["Game Design", "Pixel Art"]]],
 
       tech: [
         "Unity",
@@ -308,6 +317,9 @@ window.mountPortorioDetail = () => {
       overview:
         "FreshU is a personalized university onboarding platform for first- and second-year students. The platform provides tailored information, resources, and guidance to support students during their transition into university life.",
 
+      // The same tools grouped by area (desktop Project Information card).
+      stack: [["Backend", ["Laravel", "PHP", "Laravel Sanctum"]], ["Web", ["Tailwind CSS", "Vite"]], ["Database", ["PostgreSQL"]]],
+
       tech: [
         "Laravel",
         "PHP",
@@ -334,6 +346,9 @@ window.mountPortorioDetail = () => {
 
       overview:
         "Eventsite is a web-based Event Organizer application developed as an academic team project. The application focuses on managing event-related information and supporting event organizer activities through a web interface.",
+
+      // The same tools grouped by area (desktop Project Information card).
+      stack: [["Backend", ["PHP"]], ["Web", ["HTML", "CSS", "JavaScript"]], ["Database", ["MySQL"]]],
 
       tech: [
         "PHP",
@@ -867,6 +882,10 @@ window.mountPortorioDetail = () => {
     };
     show(projectOverview, project.overview);
     show(projectTech, project.tech?.length);
+    // Desktop: the tools grouped by area in the Project Information card.
+    if (project.stack?.length && window.portorioStack) {
+      projectLinks.before(window.portorioStack(project.stack));
+    }
     show(projectRoles, project.roles?.length);
     show(projectFeatures, project.features?.length);
     show(projectScreenshots, project.screenshots?.length);

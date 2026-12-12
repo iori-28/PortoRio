@@ -24,6 +24,9 @@ window.mountPortorioExperience = () => {
       period: "August 2026",
       overview: "Represented Universitas Buana Perjuangan Karawang as team leader, coordinating the team, setting the core concept and creative direction, and keeping development on schedule. The team built a 2D project with Unity and C#.",
       highlights: [],
+      // `stack` (optional): tools grouped by area, shown in the information card
+      // on desktop. Only tools already known.
+      stack: [["Game", ["Unity", "C#"]]],
       proof: [
         { image: "assets/experiences/gemastik/sertificate.pdf", caption: "Participation certificate" }
       ],
@@ -36,6 +39,7 @@ window.mountPortorioExperience = () => {
       organization: "Technovision",
       role: "Full-Stack Developer",
       period: "May — June 2026",
+      stack: [["Backend", ["Laravel", "PHP"]], ["Web", ["Tailwind CSS", "Bootstrap"]], ["Mobile", ["Ionic Angular"]]],
       overview: "Developed the Laravel, PHP, Tailwind CSS, and Bootstrap web application, contributed to the Ionic Angular mobile app, and presented the project to industry professionals.",
       highlights: [],
       description: "Participated in the Technovision competition, where I developed a full-stack web application using Laravel, PHP, Tailwind CSS, and Bootstrap. I also contributed to the development of an Ionic Angular mobile app and presented the project to industry professionals.",
@@ -129,6 +133,7 @@ window.mountPortorioExperience = () => {
       title: "Ruby on Rails",
       subtitle: "Web application development",
       focus: "Web app development",
+      stack: [["Web", ["Ruby on Rails", "Ruby"]]],
       overview: "Currently building Freshlio Finance with Ruby on Rails for web app development.",
       highlights: [],
       proof: []
@@ -152,12 +157,12 @@ window.mountPortorioExperience = () => {
   const data = study ? studyData : experienceData;
   const entry = Object.hasOwn(data, id) ? data[id] : null;
   const copy = study ? {
-    kind: "Study", back: ["index.html#studies", "Back to Studies"], sidebar: "Study Information",
+    kind: "Study", back: ["index.html#studies", "Studies"], sidebar: "Study Information",
     rows: [["Source", "organization"], ["Focus", "focus"], ["Period", "period"]],
     highlights: "What I've learned", proof: "Notes & documentation",
     empty: "Notes and documentation will be added as this study progresses."
   } : {
-    kind: "Experience", back: ["index.html#experience", "Back to Experience"], sidebar: "Session Information",
+    kind: "Experience", back: ["index.html#experience", "Experience"], sidebar: "Session Information",
     rows: [["Organization", "organization"], ["Role", "role"], ["Period", "period"]],
     highlights: "Highlights", proof: "Documentation",
     empty: "Documentation for this session will be added soon."
@@ -173,7 +178,13 @@ window.mountPortorioExperience = () => {
   const year = $("year");
   if (year) year.textContent = new Date().getFullYear();
   const back = document.querySelector(".back-button");
-  if (back) { back.href = copy.back[0]; back.textContent = copy.back[1]; }
+  if (back) {
+    back.href = copy.back[0];
+    // "Back to Studies" on phones, "← Studies" on the desktop crate (css).
+    const label = back.querySelector(".back-label");
+    if (label) label.textContent = copy.back[1];
+    else back.textContent = `Back to ${copy.back[1]}`;
+  }
   document.querySelector(".sidebar-card h3").textContent = copy.sidebar;
   $("experienceHighlightsSection").querySelector("h2").textContent = copy.highlights;
   $("experienceProof").closest(".detail-section").querySelector("h2").textContent = copy.proof;
@@ -257,6 +268,10 @@ window.mountPortorioExperience = () => {
       figure.append(link, make("figcaption", "", item.caption));
       return figure;
     }));
+  }
+
+  if (entry.stack?.length && window.portorioStack) {
+    $("experienceLinks").before(window.portorioStack(entry.stack));
   }
 
   if (entry.related) {

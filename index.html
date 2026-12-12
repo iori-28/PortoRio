@@ -16,13 +16,14 @@
   <meta property="og:type" content="website">
   <title>PortoRio — The Developer's Discography</title>
   <link rel="icon" href="assets/record.svg" type="image/svg+xml">
-  <!-- Cache-busting: when you publish CSS/JS changes, change every ?v=20261210c on this page
+  <!-- Cache-busting: when you publish CSS/JS changes, change every ?v=20261212g on this page
        (and in detail_PJ.html / detail_exp.html) to a new value, e.g. today's date. -->
-  <link rel="stylesheet" href="css/theme.css?v=20261210c">
-  <link rel="stylesheet" href="css/index.css?v=20261210c">
-  <link rel="stylesheet" href="css/vinyl.css?v=20261210c">
-  <link rel="stylesheet" href="css/playback.css?v=20261210c">
-  <script src="js/app.js?v=20261210c" defer></script>
+  <link rel="stylesheet" href="css/theme.css?v=20261212g">
+  <link rel="stylesheet" href="css/crate.css?v=20261212g">
+  <link rel="stylesheet" href="css/index.css?v=20261212g">
+  <link rel="stylesheet" href="css/vinyl.css?v=20261212g">
+  <link rel="stylesheet" href="css/playback.css?v=20261212g">
+  <script src="js/app.js?v=20261212g" defer></script>
   <!-- Without JavaScript the desktop crate cannot open: show the liner notes instead. -->
   <noscript>
     <style>
@@ -60,7 +61,14 @@
            crate-only parts stay hidden. -->
       <div class="crate-scene" id="crate-scene">
         <div class="crate-box" id="crate-box">
+          <!-- A slipcase with depth: the tilt shows its spine and open bottom;
+               the card inside turns over (front: cover, back: introduction). -->
+          <div class="crate-tilt">
           <div class="crate-card" id="crate-card">
+            <span class="crate-side crate-spine" aria-hidden="true">PortoRio · Vol. 02</span>
+            <span class="crate-side crate-edge" aria-hidden="true"></span>
+            <span class="crate-side crate-lid" aria-hidden="true"></span>
+            <span class="crate-side crate-mouth" aria-hidden="true"></span>
             <div class="crate-face crate-front">
               <img class="crate-cover" src="assets/pfp/RIO_fuji2-880.webp"
                 alt="Rio taking a selfie in a round street mirror, beside a red railway mascot" width="880" height="880"
@@ -80,13 +88,17 @@
               <p class="crate-note">All codes lead to Hello World!</p>
             </div>
           </div>
+          </div>
           <button type="button" class="crate-flip-button sr-only" aria-controls="crate-card"
             aria-pressed="false">Turn the box set over</button>
         </div>
         <button type="button" class="crate-cue" id="crate-cue"><span class="crate-cue-label">Scroll</span><span
             class="crate-cue-line" aria-hidden="true"></span><span class="sr-only">to open the box and spill the
             records</span></button>
-        <div class="crate-decoys" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="crate-decoys" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="crate-decoys crate-decoys-over" aria-hidden="true"><span></span><span></span></div>
+        <!-- Tech Stack, retired as a record on desktop: stickers on the crate's floor. -->
+        <div class="crate-stickers crate-floor" aria-hidden="true"><span class="sticker" data-logo="html5" data-name="HTML" style="--sx: 18%; --sy: 10%; --sr: -10deg"></span><span class="sticker" data-logo="tailwindcss" data-name="Tailwind CSS" style="--sx: 33%; --sy: 24%; --sr: 7deg"></span><span class="sticker" data-logo="javascript" data-name="JavaScript" style="--sx: 77%; --sy: 12%; --sr: -6deg"></span><span class="sticker" data-logo="csharp" data-name="C#" style="--sx: 68%; --sy: 22%; --sr: 9deg"></span><span class="sticker" data-logo="python" data-name="Python" style="--sx: 96%; --sy: 48%; --sr: 12deg"></span><span class="sticker" data-logo="aseprite" data-name="Aseprite" style="--sx: 22%; --sy: 93%; --sr: -8deg"></span><span class="sticker" data-logo="laravel" data-name="Laravel" style="--sx: 60%; --sy: 94%; --sr: 6deg"></span></div>
       <nav class="collection" aria-label="Vinyl collection">
         <div class="collection-heading">
           <h2 class="eyebrow">The collection</h2>
@@ -379,7 +391,7 @@
             <p>Bachelor of Informatics Engineering</p>
             <span class="small-note">GPA: to be added.</span>
           </article>
-          <article class="liner-entry"><span class="eyebrow">On the learning list <span class="status-tag">In
+          <article class="liner-entry" data-credits="Ruby on Rails · Ruby"><span class="eyebrow">On the learning list <span class="status-tag">In
                 progress</span></span>
             <h3><a href="detail_exp.html?study=rails">Ruby on Rails</a></h3>
             <p>Currently studying Ruby on Rails for web app development.</p>
@@ -404,14 +416,14 @@
           </h2>
           <p>The teams, competitions, and communities that shape how I work.</p>
           <h3 class="group-title" id="competitions">Competition recordings</h3>
-          <article class="liner-entry"><span class="eyebrow">August 2026</span>
+          <article class="liner-entry" data-credits="Unity · C#"><span class="eyebrow">August 2026</span>
             <h3><a href="detail_exp.html?exp=gemastik">GEMASTIK XIX 2026</a></h3>
             <p class="entry-role">Team Leader · Game Development Division</p>
             <p>Represented Universitas Buana Perjuangan Karawang as team leader, coordinating the team, setting the
               core concept and creative direction, and keeping development on schedule.</p>
             <a class="text-link" href="detail_exp.html?exp=gemastik">View details</a>
           </article>
-          <article class="liner-entry"><span class="eyebrow">May — June 2026</span>
+          <article class="liner-entry" data-credits="Laravel · PHP · Tailwind CSS · Bootstrap · Ionic Angular"><span class="eyebrow">May — June 2026</span>
             <h3><a href="detail_exp.html?exp=technovision">Technovision</a></h3>
             <p class="entry-role">Full-Stack Developer · E-Procurement</p>
             <p>Developed the Laravel, PHP, Tailwind CSS, and Bootstrap web application, contributed to the Ionic Angular

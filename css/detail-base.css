@@ -396,14 +396,7 @@ nav {
        FOOTER
        ========================= */
 
-footer {
-  margin-top: 50px;
-  padding: 35px 0;
-  border-top: 1px solid #22222d;
-  text-align: center;
-  color: #666;
-  font-size: 13px;
-}
+/* The footer is shared with the home page: css/crate.css. */
 
 /* =========================
        RESPONSIVE

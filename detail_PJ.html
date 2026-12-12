@@ -18,13 +18,14 @@
   <title>Project Details | RIO</title>
   <link rel="icon" href="assets/record.svg" type="image/svg+xml">
 
-  <!-- Cache-busting: when you publish CSS/JS changes, change every ?v=20261210c on this page
+  <!-- Cache-busting: when you publish CSS/JS changes, change every ?v=20261212g on this page
        (and in detail_PJ.html / detail_exp.html) to a new value, e.g. today's date. -->
-  <link rel="stylesheet" href="css/theme.css?v=20261210c">
-  <link rel="stylesheet" href="css/detail-base.css?v=20261210c">
-
-  <link rel="stylesheet" href="css/detail.css?v=20261210c">
-  <link rel="stylesheet" href="css/playback.css?v=20261210c">
+  <link rel="stylesheet" href="css/theme.css?v=20261212g">
+  <link rel="stylesheet" href="css/detail-base.css?v=20261212g">
+  <link rel="stylesheet" href="css/vinyl.css?v=20261212g">
+  <link rel="stylesheet" href="css/playback.css?v=20261212g">
+  <link rel="stylesheet" href="css/crate.css?v=20261212g">
+  <link rel="stylesheet" href="css/detail.css?v=20261212g">
 </head>
 
 <body>
@@ -42,9 +43,7 @@
       </a>
 
       <div class="nav-actions">
-        <a href="index.html#projects" class="back-button">
-          Back to Projects
-        </a>
+        <a href="index.html#projects" class="back-button"><span class="back-arrow" aria-hidden="true">←</span><span class="back-long">Back to&nbsp;</span><span class="back-label">Projects</span></a>
         <button type="button" class="theme-toggle" data-theme-toggle aria-label="Dark theme" aria-pressed="false" title="Toggle dark theme" hidden><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/><circle class="disc-dot" cx="10" cy="10" r="2.2"/></svg></button>
       </div>
 
@@ -311,16 +310,49 @@
      FOOTER
      ========================= -->
 
-  <footer>
-
-    <div class="container">
-      © <span id="year">2026</span> Rio Rasyha Syadzily. Made of curiosity. Pressed in code.
-    </div>
-
+  <footer class="footer"><span>© <span id="year">2026</span> Rio Rasyha Syadzily</span><span
+      class="footer-motto">Made of curiosity. Pressed in code.</span><div class="footer-player" id="footer-player"
+      aria-label="Now playing" role="group" hidden>
+      <!-- Desktop: app.js docks the Play/Stop block between the caption and Mute / Eject. -->
+      <div class="record-caption">
+        <div><span class="eyebrow" id="playing-side">Side B · Record 02</span>
+          <p id="playing-title">The Discography</p>
+        </div>
+        <span class="record-mark" aria-hidden="true">◎</span>
+      </div>
+      <button type="button" class="playback-button" id="player-mute" aria-pressed="false">Mute</button>
+      <a class="playback-button player-eject" href="index.html#home" data-eject><span aria-hidden="true">⏏</span> Eject</a>
+    </div><a href="https://github.com/iori-28"
+      target="_blank" rel="noopener noreferrer">GitHub </a><a
+      href="https://www.linkedin.com/in/rio-rasyha-syadzily-9418a536b" target="_blank"
+      rel="noopener noreferrer">LinkedIn </a>
+    <button type="button" class="music-credits-button" id="music-credits-open" aria-haspopup="dialog"
+      aria-controls="music-credits" hidden>&#9834; Music Credits</button>
   </footer>
+  <!-- Desktop: the giant record behind the notes, off the right edge. -->
+  <div class="backdrop-vinyl" id="backdrop-vinyl" aria-hidden="true" hidden>
+    <div class="backdrop-spin"></div>
+  </div>
+  <dialog class="music-credits" id="music-credits" aria-modal="true" aria-labelledby="music-credits-title">
+    <div class="credits-heading">
+      <div>
+        <h2 id="music-credits-title">Music Credits</h2>
+        <p class="credits-kicker">The PortoRIO record collection</p>
+      </div>
+      <button type="button" class="credits-close" id="music-credits-close" aria-label="Close Music Credits"
+        autofocus>&times;</button>
+    </div>
+    <div class="credits-body">
+      <nav class="credits-selector" id="music-credits-list" aria-label="Browse soundtrack credits"></nav>
+      <section class="credits-details" id="music-credits-details" aria-labelledby="credits-track-title"></section>
+    </div>
+    <div class="credits-footer">Recording information &amp; attribution. Reference: <a href="https://classicals.de"
+        target="_blank" rel="noopener noreferrer">classicals.de</a>. See each record for its source and verification
+      notes.</div>
+  </dialog>
 
 
-  <script src="js/app.js?v=20261210c"></script>
+  <script src="js/app.js?v=20261212g"></script>
 
 </body>
 

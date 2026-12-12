@@ -156,7 +156,6 @@ a {
 }
 
 .text-link,
-.footer a,
 .sleeve-caption strong,
 .track h3 a,
 .contact-email,
@@ -164,8 +163,7 @@ a {
   transition: color var(--dur-micro) var(--ease-out);
 }
 
-.text-link:hover,
-.footer a:hover {
+.text-link:hover {
   color: var(--accent-ink);
 }
 
@@ -803,32 +801,6 @@ body[data-playback="scratching"] .status-dot {
   font-size: .73rem;
 }
 
-.footer {
-  margin-top: 48px;
-  padding-block: 22px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  gap: 10px 23px;
-  flex-wrap: wrap;
-  font: .6rem/1.8 var(--mono);
-  color: var(--muted);
-}
-
-.footer>span:first-child {
-  flex-basis: 100%;
-}
-
-.footer-motto {
-  display: none;
-}
-
-.footer a {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-}
-
 .fallback-note {
   margin-block: 2rem;
 }
@@ -876,11 +848,6 @@ body[data-playback="scratching"] .status-dot {
 
   .track-cover img {
     height: 86px;
-  }
-
-  .footer>span:first-child {
-    flex-basis: auto;
-    margin-right: auto;
   }
 }
 
@@ -1004,11 +971,6 @@ body[data-playback="scratching"] .status-dot {
   .record-panel .intro-heading {
     font-size: clamp(4.5rem, 6.3vw, 6.4rem);
   }
-
-  .footer-motto {
-    display: block;
-    margin-right: auto;
-  }
 }
 
 @media (min-width: 1350px) {
@@ -1044,7 +1006,8 @@ body[data-playback="scratching"] .status-dot {
 .crate-box,
 .crate-cue,
 .crate-decoys,
-.crate-hint {
+.crate-hint,
+.sticker {
   display: none;
 }
 
@@ -1066,7 +1029,11 @@ body[data-playback="scratching"] .status-dot {
 
   body {
     --glide: 700ms;
-    --spill: 820ms;
+    --spill: 750ms;
+    /* Gravity in, one small settle out. */
+    --fall: cubic-bezier(.5, 0, .25, 1.12);
+    /* The tip: a small lean back first, then it falls past and settles. */
+    --tip: cubic-bezier(.55, -.35, .3, 1.35);
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
     height: 100vh;
@@ -1080,26 +1047,6 @@ body[data-playback="scratching"] .status-dot {
     z-index: 1;
     width: 100%;
     min-height: 0;
-  }
-
-  /* Above the background record, which never shows through the footer. */
-  .footer {
-    grid-row: 2;
-    position: relative;
-    z-index: 1;
-    margin-top: 0;
-    padding-block: 6px;
-    background: var(--bg);
-    /* Full-bleed: the background spans the whole window, not just the page
-       width (otherwise the giant record shows in the side margins, and in the
-       light theme the footer looks notched). Clipped above the footer's top. */
-    box-shadow: 0 0 0 100vmax var(--bg);
-    clip-path: inset(0 -100vmax -100vmax);
-  }
-
-  .footer a,
-  .footer .music-credits-button {
-    min-height: 36px;
   }
 
   /* No header bar: only the theme toggle floats in the corner. */
@@ -1191,24 +1138,62 @@ body[data-playback="scratching"] .status-dot {
     display: none;
   }
 
-  /* --- The box set --- */
+  /* --- The box set: a slipcase with depth ---
+     Standing, a slight tilt shows its spine (left) and its open top, where
+     the records peek out. The first scroll tips it forward toward you (with
+     a lean back first and an overshoot), and the records pop out of the open
+     top and fall into the pile below. */
   .crate-box {
-    --box: min(54cqh, 440px);
+    --box: min(50cqh, 420px);
+    --depth: calc(var(--box) * .15);
     display: block;
     position: absolute;
     z-index: 2;
     left: 50%;
-    top: 46%;
+    top: 45%;
     width: var(--box);
     aspect-ratio: 1;
-    perspective: 1600px;
+    perspective: 1400px;
     transform: translate(-50%, -50%);
-    transition: transform var(--spill) var(--ease-in-out);
+    /* Packing up: the records go back in first, then it stands up again. */
+    transition: transform 600ms var(--ease-in-out) 220ms;
   }
 
-  /* Tipped over on its side, mouth toward the pile. */
+  /* A soft floor shadow, so it stands on (and falls onto) something. */
+  .crate-box::before {
+    content: "";
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: -9%;
+    height: 16%;
+    background: radial-gradient(closest-side, var(--shadow), transparent);
+    transition: transform 600ms var(--ease-in-out) 220ms;
+  }
+
   body:is([data-crate="pile"], [data-crate="deck"], [data-crate="playing"]) .crate-box {
-    transform: translate(-50%, -50%) translate(-31cqw, 16cqh) rotate(-84deg) scale(.7);
+    transform: translate(-50%, -50%) translateY(-23cqh) scale(.58);
+    transition: transform var(--spill) cubic-bezier(.5, -.2, .3, 1.2);
+  }
+
+  body:is([data-crate="pile"], [data-crate="deck"], [data-crate="playing"]) .crate-box::before {
+    transform: translateY(-30%) scale(1.15, 1.5);
+    transition: transform var(--spill) var(--tip);
+  }
+
+  .crate-tilt {
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transform-origin: 50% 100%;
+    transform: rotateX(-12deg) rotateY(24deg);
+    transition: transform 600ms var(--ease-in-out) 220ms;
+  }
+
+  /* Tipped forward about its bottom edge: the top falls toward you. */
+  body:is([data-crate="pile"], [data-crate="deck"], [data-crate="playing"]) .crate-tilt {
+    transform: rotateX(-50deg) rotateY(6deg) rotateZ(-4deg);
+    transition: transform var(--spill) var(--tip);
   }
 
   .crate-card {
@@ -1239,13 +1224,85 @@ body[data-playback="scratching"] .status-dot {
     overflow: hidden;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    box-shadow: 0 22px 44px var(--shadow), 0 2px 6px var(--shadow), inset 0 0 0 1px #00000026;
+    box-shadow: inset 0 0 0 1px #00000026;
+    transform: translateZ(calc(var(--depth) / 2));
+  }
+
+  /* The four sides between the covers. */
+  .crate-side {
+    position: absolute;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .crate-spine,
+  .crate-edge {
+    top: 0;
+    left: calc(50% - var(--depth) / 2);
+    width: var(--depth);
+    height: 100%;
+  }
+
+  .crate-lid,
+  .crate-mouth {
+    top: calc(50% - var(--depth) / 2);
+    left: 0;
+    width: 100%;
+    height: var(--depth);
+  }
+
+  .crate-spine {
+    display: grid;
+    place-items: center;
+    color: #ffffff;
+    background: linear-gradient(90deg, #a50f2d, #dc143c 45%, #b3102f);
+    box-shadow: inset 0 0 0 1px #00000033;
+    font: bold calc(var(--depth) * .36) / 1 var(--display);
+    letter-spacing: -.02em;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+    transform: rotateY(-90deg) translateZ(calc(var(--box) / 2));
+  }
+
+  .crate-edge {
+    background: linear-gradient(90deg, #d9d9d9, #efefef 50%, #d4d4d4);
+    transform: rotateY(90deg) translateZ(calc(var(--box) / 2));
+  }
+
+  /* The open top: the records standing inside, seen edge-on (sleeve spines,
+     the grooved edges of bare vinyls, one crimson label), framed by the case. */
+  .crate-lid {
+    background:
+      linear-gradient(90deg, transparent 31%, #dc143c 31% 32.6%, transparent 32.6%),
+      linear-gradient(90deg, transparent 63%, #f2f2f2 63% 64.4%, transparent 64.4%),
+      radial-gradient(ellipse 50% 140% at 50% 100%, #00000080, transparent 70%),
+      repeating-linear-gradient(90deg, #0b0b0b 0 4px, #3a3a3a 4px 5px, #161616 5px 9px, #262626 9px 10px),
+      #0b0b0b;
+    box-shadow: inset 0 0 0 calc(var(--depth) * .12) #e4e4e4, inset 0 calc(var(--depth) * .18) calc(var(--depth) * .2) #000000b3;
+    transform: rotateX(90deg) translateZ(calc(var(--box) / 2));
+  }
+
+  .crate-mouth {
+    background: linear-gradient(#ececec, #cfcfcf);
+    transform: rotateX(-90deg) translateZ(calc(var(--box) / 2));
   }
 
   /* The cover: Rio's mirror selfie, edged in crimson, titled above his head. */
   .crate-front {
     color: #ffffff;
     background: #4b5b55;
+  }
+
+  /* The hover tilt's light sheen (js sets --gx / --gy, -1 to 1): a soft
+     highlight that slides opposite the lean. Transform only. */
+  .crate-front::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: -50%;
+    background: radial-gradient(circle, #ffffff2e, transparent 32%);
+    transform: translate(calc(var(--gx, 0) * -22%), calc(var(--gy, 0) * -22%));
+    pointer-events: none;
   }
 
   .crate-cover {
@@ -1319,7 +1376,7 @@ body[data-playback="scratching"] .status-dot {
     padding: 10% 10% 9%;
     color: #111111;
     background: #f4f4f4;
-    transform: rotateY(180deg);
+    transform: rotateY(180deg) translateZ(calc(var(--depth) / 2));
   }
 
   .crate-back .crate-catalog {
@@ -1431,15 +1488,19 @@ body[data-playback="scratching"] .status-dot {
   }
 
   /* --- The pile: five records half out of their sleeves, plus decoys --- */
+  /* No z-index here: each sleeve stacks on its own in the scene, so loose
+     records can lie under some sleeves and over others' corners. */
   .crate-scene .collection {
     position: absolute;
     inset: 0;
-    z-index: 3;
     pointer-events: none;
   }
 
+  /* 01 is the box itself; 03 Tech Stack is retired on desktop (its tools are
+     stickers and credits instead). */
   .crate-scene .collection-heading,
   .crate-scene .sleeve-list li:first-child,
+  .crate-scene .sleeve-list li:has(> [data-record="skills"]),
   .crate-scene .selection-dot {
     display: none;
   }
@@ -1458,40 +1519,67 @@ body[data-playback="scratching"] .status-dot {
     left: calc(var(--x) * 1%);
     top: calc(var(--y) * 1%);
     width: var(--size);
-    /* Packed inside the standing box (also the look before index.js runs). */
+    /* Packed in the open top of the tipped box (also the look before index.js
+       runs). Packing: they fly back up in, last out first in. */
     opacity: 0;
-    transform: translate(-50%, -50%) translate(calc((50 - var(--x)) * 1cqw), calc((46 - var(--y)) * 1cqh)) scale(.3);
+    transform: translate(-50%, -50%) translateX(calc((50 - var(--x)) * .8cqw)) rotate(calc(var(--r) * -1deg)) scale(.35);
+    translate: 0 calc((17 - var(--y)) * 1cqh);
     transition:
-      transform var(--spill) var(--ease-out) calc(var(--i) * 40ms),
-      opacity 360ms var(--ease-out) calc(var(--i) * 40ms);
+      transform 420ms var(--ease-in-out) calc((3 - var(--i)) * 40ms),
+      translate 420ms cubic-bezier(.4, 0, .6, 1) calc((3 - var(--i)) * 40ms),
+      opacity 160ms var(--ease-out) calc(260ms + (3 - var(--i)) * 40ms);
   }
 
-  /* Spilled out of the tipped box. */
+  /* Spilled: as the box lands, they pop up out of its open top (the back-out
+     curve on `translate`) and fall into place one after another, each with a
+     small settle. */
   body:is([data-crate="pile"], [data-crate="deck"], [data-crate="playing"]) .crate-scene .sleeve-list li,
   body:is([data-crate="pile"], [data-crate="deck"], [data-crate="playing"]) .crate-decoys span {
     opacity: 1;
     transform: translate(-50%, -50%) rotate(calc(var(--r) * 1deg));
-    transition-delay: calc(200ms + var(--i) * 70ms);
+    translate: 0 0;
+    transition:
+      transform 680ms var(--ease-out) calc(420ms + var(--i) * 60ms),
+      translate 680ms cubic-bezier(.45, -.3, .5, 1.08) calc(420ms + var(--i) * 60ms),
+      opacity 100ms linear calc(420ms + var(--i) * 60ms);
   }
 
   .crate-scene .sleeve-list li {
     pointer-events: auto;
   }
 
-  .crate-scene .sleeve-list li:hover,
-  .crate-scene .sleeve-list li:focus-within {
-    z-index: 2;
+  .crate-scene .sleeve-list li {
+    z-index: 3;
   }
 
-  /* Art-directed mess: centre (% of the scene), turn, and spill order. */
-  .crate-scene .sleeve-list li:nth-child(2) { --x: 45; --y: 28; --r: -8; --i: 0; }
-  .crate-scene .sleeve-list li:nth-child(3) { --x: 64; --y: 21; --r: 6; --i: 2; }
-  .crate-scene .sleeve-list li:nth-child(4) { --x: 81; --y: 40; --r: -4; --i: 4; }
-  .crate-scene .sleeve-list li:nth-child(5) { --x: 54; --y: 63; --r: 11; --i: 1; }
-  .crate-scene .sleeve-list li:nth-child(6) { --x: 73; --y: 73; --r: -13; --i: 3; }
-  .crate-decoys span:nth-child(1) { --x: 52; --y: 44; --r: 14; --i: 0; }
-  .crate-decoys span:nth-child(2) { --x: 70; --y: 49; --r: -20; --i: 1; }
-  .crate-decoys span:nth-child(3) { --x: 88; --y: 66; --r: 25; --i: 2; }
+  /* The sleeve in hand comes to the top of the pile, caption and all. */
+  .crate-scene .sleeve-list li:hover,
+  .crate-scene .sleeve-list li:focus-within {
+    z-index: 5;
+  }
+
+  /* Art-directed mess below the tipped box: centre (% of the scene), turn,
+     and spill order. No rows, balanced around the box: Projects lies far
+     left, Studies just under the box, Experience low, Contact high right.
+     Loose records lie under them, and two (.crate-decoys-over) over sleeve
+     corners, never over a title or the "Pick a record" hint. */
+  .crate-scene .sleeve-list li:nth-child(2) { --x: 17; --y: 66; --r: -21; --i: 0; }
+  .crate-scene .sleeve-list li:nth-child(4) { --x: 38; --y: 54; --r: 9; --i: 2; }
+  .crate-scene .sleeve-list li:nth-child(5) { --x: 57; --y: 72; --r: 24; --i: 1; }
+  .crate-scene .sleeve-list li:nth-child(6) { --x: 75; --y: 50; --r: -13; --i: 3; }
+  /* Loose records (not clickable): seven LPs, the same size as the sleeves'
+     records, never overlapping each other or a sleeve's record, only tucked
+     under sleeve and box edges; heights vary so nothing lines up at the
+     bottom. Plus two 7" singles lying over sleeve corners. */
+  .crate-decoys span:nth-child(1) { --x: 7; --y: 20; --r: -18; --i: 1; }
+  .crate-decoys span:nth-child(2) { --x: 22; --y: 38; --r: 20; --i: 2; }
+  .crate-decoys span:nth-child(3) { --x: 6; --y: 64; --r: 25; --i: 0; }
+  .crate-decoys span:nth-child(4) { --x: 43; --y: 86; --r: -8; --i: 3; }
+  .crate-decoys span:nth-child(5) { --x: 91; --y: 24; --r: 14; --i: 2; }
+  .crate-decoys span:nth-child(6) { --x: 93; --y: 66; --r: -24; --i: 0; }
+  .crate-decoys span:nth-child(7) { --x: 76; --y: 77; --r: -12; --i: 3; }
+  .crate-decoys-over span:nth-child(1) { --x: 67; --y: 43; --r: 30; --i: 1; --s: .55; --single: #dc143c; }
+  .crate-decoys-over span:nth-child(2) { --x: 32; --y: 44; --r: -16; --i: 3; --s: .55; }
 
   .crate-scene .sleeve {
     display: block;
@@ -1540,20 +1628,27 @@ body[data-playback="scratching"] .status-dot {
     visibility: hidden;
   }
 
+  /* A solid tag, held level whatever the sleeve's angle, so it reads over
+     anything in the pile. */
   .crate-scene .sleeve-caption {
     position: absolute;
     top: calc(100% + 10px);
     left: 0;
+    padding: 6px 10px 7px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    box-shadow: 0 6px 16px var(--shadow);
     white-space: nowrap;
     opacity: 0;
-    transform: translateY(-4px);
+    transform-origin: 0 0;
+    transform: rotate(calc(var(--r) * -1deg)) translateY(-4px);
     transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
     pointer-events: none;
   }
 
   .crate-scene .sleeve:focus-visible .sleeve-caption {
     opacity: 1;
-    transform: none;
+    transform: rotate(calc(var(--r) * -1deg));
   }
 
   .crate-decoys {
@@ -1564,7 +1659,23 @@ body[data-playback="scratching"] .status-dot {
     pointer-events: none;
   }
 
+  .crate-decoys.crate-decoys-over {
+    z-index: 4;
+  }
+
+  /* A 7" single: a big centre hole you can see the floor through, a narrow
+     label (light, or crimson), grooves; same in both themes. */
+  /* Outranks the dark-theme LP drawing further down. */
+  .crate-scene .crate-decoys.crate-decoys-over span {
+    background:
+      radial-gradient(circle, var(--single, #e4e4e4) 0 31%, #0b0b0b 32% 35%, transparent 36%),
+      repeating-radial-gradient(circle, #141414 0 1px, #2a2a2a 1px 3px);
+    -webkit-mask: radial-gradient(circle, transparent 0 13%, #000000 14%);
+    mask: radial-gradient(circle, transparent 0 13%, #000000 14%);
+  }
+
   .crate-decoys span {
+    width: calc(var(--size) * var(--s, 1));
     aspect-ratio: 1;
     border-radius: 50%;
     background:
@@ -1583,6 +1694,11 @@ body[data-playback="scratching"] .status-dot {
     color: var(--muted);
     opacity: 0;
     transition: opacity var(--dur-ui) var(--ease-out);
+  }
+
+  .crate-scene:has(.sleeve:is(:hover, :focus-visible)) .crate-hint {
+    opacity: 0;
+    transition-delay: 0s;
   }
 
   body[data-crate="pile"] .crate-hint {
@@ -1634,6 +1750,89 @@ body[data-playback="scratching"] .status-dot {
     }
   }
 
+  /* --- Stickers: the retired Tech Stack, scattered on the floor behind
+     everything, faint enough to read as texture. Static. */
+  .crate-floor {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+
+  .sticker {
+    --sticker: clamp(26px, 4.4cqh, 38px);
+    display: block;
+    position: absolute;
+    z-index: 2;
+    left: var(--sx);
+    top: var(--sy);
+    width: var(--sticker);
+    aspect-ratio: 1;
+    border-radius: 24%;
+    color: var(--ink);
+    /* Paper, scuffed toward one corner. */
+    background: linear-gradient(150deg, var(--bg) 58%, color-mix(in srgb, var(--bg) 55%, transparent));
+    box-shadow: 0 1px 2px #00000038, inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+    opacity: .42;
+    transform: translate(-50%, -50%) rotate(var(--sr));
+    transition: color var(--dur-micro) var(--ease-out), opacity var(--dur-micro) var(--ease-out);
+  }
+
+  .sticker::before {
+    content: "";
+    position: absolute;
+    inset: 19%;
+    background: currentColor;
+    -webkit-mask: var(--logo) center / contain no-repeat;
+    mask: var(--logo) center / contain no-repeat;
+  }
+
+  /* Its name, upright, above it while hovered. */
+  .sticker::after {
+    content: attr(data-name);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    padding: 2px 6px;
+    color: var(--bg);
+    background: var(--ink);
+    font: .5rem/1.4 var(--mono);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-50%) rotate(calc(var(--sr) * -1));
+    transition: opacity var(--dur-micro) var(--ease-out);
+    pointer-events: none;
+  }
+
+  /* Tool rows replace the inline tool lists: logos on the right of each
+     card, beside its eyebrow and title (wrapping onto a second row). */
+  .track:has(.tool-row) .track-tech {
+    display: none;
+  }
+
+  .liner-entry[data-credits] {
+    position: relative;
+  }
+
+  .track>.tool-row,
+  .liner-entry>.tool-row {
+    position: absolute;
+    z-index: 2;
+    top: 24px;
+    right: 0;
+    max-width: 42%;
+  }
+
+  /* Room for the row beside the eyebrow and title. */
+  .track:has(.tool-row) :is(.eyebrow, h3),
+  .liner-entry:has(.tool-row)>:is(.eyebrow, h3) {
+    display: block;
+    padding-right: 34%;
+  }
+
+
+
   /* --- Playing: the liner notes over the giant record --- */
   .liner-notes {
     display: none;
@@ -1662,59 +1861,6 @@ body[data-playback="scratching"] .status-dot {
     scroll-margin-top: 104px;
   }
 
-  /* The giant record: off the left edge, about two thirds visible. */
-  .backdrop-vinyl {
-    --disc: 140vh;
-    position: fixed;
-    z-index: 0;
-    top: calc(50vh - var(--disc) / 2);
-    left: calc(var(--disc) / -3);
-    width: var(--disc);
-    height: var(--disc);
-    --dim: .12;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity 450ms var(--ease-out), visibility 0s linear 450ms;
-  }
-
-  [data-theme="dark"] .backdrop-vinyl {
-    --dim: .32;
-  }
-
-  .backdrop-vinyl.is-on {
-    opacity: var(--dim);
-    visibility: visible;
-    transition-delay: 0s;
-  }
-
-  /* Painted (nearly invisibly) during the needle drop, so the zoom can hand
-     over to it without a slow first frame. */
-  .backdrop-vinyl.is-warming {
-    opacity: .001;
-    visibility: visible;
-    transition: none;
-  }
-
-  /* Dark theme: the vinyl reads as a lighter black with a faint crimson sheen
-     in its grooves (never a rim). The sheen stays still while the disc turns. */
-  [data-theme="dark"] .backdrop-spin .record {
-    background: #262626;
-  }
-
-  [data-theme="dark"] .backdrop-vinyl::after,
-  [data-theme="dark"] .turntable-column .record-surface::after,
-  [data-theme="dark"] .crate-ghost .record-surface::after {
-    content: "";
-    position: absolute;
-    inset: 2%;
-    border-radius: 50%;
-    background: conic-gradient(from 25deg, transparent 0deg, #dc143c1f 40deg, transparent 85deg, transparent 195deg, #dc143c17 230deg, transparent 280deg);
-    -webkit-mask: radial-gradient(circle, transparent 0 21%, #000000 22%);
-    mask: radial-gradient(circle, transparent 0 21%, #000000 22%);
-    pointer-events: none;
-  }
-
   [data-theme="dark"] .crate-scene .sleeve::before {
     background:
       radial-gradient(circle, var(--label) 0 25%, #0b0b0b 26% 29%, transparent 30%),
@@ -1729,261 +1875,11 @@ body[data-playback="scratching"] .status-dot {
       repeating-radial-gradient(circle, #1b1b1b 0 1px, #2f2f2f 1px 3px);
   }
 
-  .backdrop-spin {
-    width: 100%;
-    height: 100%;
-    will-change: transform;
-    /* 33⅓ rpm; runs only while music plays (app.js sets body[data-playback]). */
-    animation: backdrop-spin 1.8s linear infinite paused;
-  }
-
-  body[data-playback="playing"] .backdrop-spin {
-    animation-play-state: running;
-  }
-
-  .backdrop-vinyl.is-rewinding .backdrop-spin {
-    animation-direction: reverse;
-    animation-duration: .45s;
-    animation-play-state: running;
-  }
-
-  @keyframes backdrop-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
   /* Lighter while the camera zooms: no tonearm shadow to re-render. */
   .turntable-column.is-zooming .tonearm {
     filter: none;
   }
 
-  /* The turntable's corners in flight between the deck and the footer. */
-  .crate-corner {
-    position: fixed;
-    z-index: 30;
-    border: solid var(--accent);
-    pointer-events: none;
-  }
-
-  .crate-corner.is-top {
-    border-width: 1px 0 0 1px;
-    transform-origin: 0 0;
-  }
-
-  .crate-corner.is-bottom {
-    border-width: 0 1px 1px 0;
-    transform-origin: 100% 100%;
-  }
-
-  /* --- Footer player: takes the motto's place while a record plays ---
-     footer[data-deck] is set by index.js: "arriving" rolls the motto away and
-     holds the player's frame; "playing" fades the controls in. */
-  .footer-motto {
-    transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out);
-  }
-
-  .footer:is([data-deck="arriving"], [data-deck="playing"]) .footer-motto {
-    opacity: 0;
-    transform: translateY(-110%);
-  }
-
-  .footer-player {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 3px 8px;
-    translate: -50% -50%;
-    visibility: hidden;
-    transition: visibility 0s linear 320ms;
-  }
-
-  .footer:is([data-deck="arriving"], [data-deck="playing"]) .footer-player {
-    visibility: visible;
-    transition-delay: 0s;
-  }
-
-  .footer-player>* {
-    opacity: 0;
-    transform: translateY(60%);
-    transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out);
-  }
-
-  .footer[data-deck="playing"] .footer-player>* {
-    opacity: 1;
-    transform: none;
-  }
-
-  /* Its frame: the turntable's own crimson corners, landed. */
-  .footer-player::before,
-  .footer-player::after {
-    content: "";
-    position: absolute;
-    width: 12px;
-    height: 12px;
-    border: solid var(--accent);
-  }
-
-  .footer-player::before {
-    top: -6px;
-    left: -6px;
-    border-width: 1px 0 0 1px;
-  }
-
-  .footer-player::after {
-    right: -6px;
-    bottom: -6px;
-    border-width: 0 1px 1px 0;
-  }
-
-  .footer.is-morphing .footer-player::before,
-  .footer.is-morphing .footer-player::after {
-    visibility: hidden;
-  }
-
-  .footer-player .deck-panel {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .footer-player .record-caption {
-    flex-direction: row-reverse;
-    gap: 8px;
-    padding: 0;
-    border: 0;
-  }
-
-  .footer-player .record-caption>div {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-
-  .footer-player .record-caption .eyebrow {
-    font-size: .55rem;
-  }
-
-  .footer-player .record-caption p {
-    max-width: 10rem;
-    overflow: hidden;
-    color: var(--ink);
-    font-size: .82rem;
-    line-height: 1.2;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .footer-player .record-mark {
-    font-size: 1.1rem;
-    line-height: 1;
-  }
-
-  .footer-player .interaction-controls {
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 6px;
-    padding-top: 0;
-  }
-
-  .footer-player .audio-spectrum {
-    flex: 0 0 2.75rem;
-    height: 1.1rem;
-  }
-
-  .footer-player .playback-buttons {
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-
-  .footer-player .playback-button {
-    min-height: 28px;
-    padding: .15rem .55rem;
-    font-size: .6rem;
-  }
-
-  /* One Play/Pause toggle: whichever applies is shown. */
-  .footer-player [data-play][aria-pressed="true"],
-  .footer-player .playback-buttons:not(:has([data-play][aria-pressed="true"])) [data-stop] {
-    display: none;
-  }
-
-  /* Still announced (role=status); the button states show it visually. */
-  .footer-player .audio-status {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .player-eject {
-    display: inline-flex;
-    align-items: center;
-    gap: .35rem;
-  }
-
-  /* Muted is easy to spot. */
-  #player-mute[aria-pressed="true"] {
-    border-color: var(--accent);
-    color: var(--accent-ink);
-  }
-
-  /* "Eject first": the eject controls shake and a note pops up. */
-  [data-eject].is-nudging {
-    border-color: var(--accent);
-    color: var(--accent-ink);
-    animation: crate-shake 620ms var(--ease-out);
-  }
-
-  @keyframes crate-shake {
-    15% {
-      transform: translateX(-11px) rotate(-3deg);
-    }
-
-    30% {
-      transform: translateX(10px) rotate(2deg);
-    }
-
-    45% {
-      transform: translateX(-7px) rotate(-1deg);
-    }
-
-    60% {
-      transform: translateX(5px);
-    }
-
-    78% {
-      transform: translateX(-2px);
-    }
-  }
-
-  .crate-toast {
-    position: fixed;
-    z-index: 25;
-    left: 50%;
-    bottom: 64px;
-    translate: -50% 0;
-    margin: 0;
-    padding: 10px 14px;
-    color: var(--on-ink);
-    background: var(--ink);
-    font: .7rem var(--mono);
-    letter-spacing: .12em;
-    text-transform: uppercase;
-    transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
-  }
-
-  .crate-toast:empty {
-    opacity: 0;
-    transform: translateY(8px);
-    pointer-events: none;
-  }
 }
 
 /* Hover: mouse only, so a tap never leaves a record hanging out. */
@@ -1994,7 +1890,16 @@ body[data-playback="scratching"] .status-dot {
 
   .crate-scene .sleeve:hover .sleeve-caption {
     opacity: 1;
-    transform: none;
+    transform: rotate(calc(var(--r) * -1deg));
+  }
+
+  .sticker:hover {
+    color: var(--accent);
+    opacity: 1;
+  }
+
+  .sticker:hover::after {
+    opacity: 1;
   }
 }
 

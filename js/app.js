@@ -47,7 +47,183 @@
   systemDark.addEventListener("change", () => { if (!savedTheme()) applyTheme(systemDark.matches ? "dark" : "light"); });
   applyTheme(savedTheme() || root.dataset.theme || (systemDark.matches ? "dark" : "light"));
   // Shared stylesheets stay enabled across in-app navigation.
-  const sharedStyles = /\/(playback|theme)\.css(\?.*)?$/;
+  const sharedStyles = /\/(playback|theme|crate|vinyl)\.css(\?.*)?$/;
+  // Desktop crate; keep in sync with css/crate.css, css/index.css and js/index.js.
+  const crateView = matchMedia("(min-width: 1100px) and (min-height: 560px)");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  // Labels of the records that have detail pages, numbered as on the desktop
+  // crate (01–05: Tech Stack has no record there).
+  const recordLabels = {
+    projects: { title: "The Discography", side: "B", number: "02" },
+    studies: { title: "The Origins", side: "C", number: "03" },
+    experience: { title: "The Sessions", side: "D", number: "04" }
+  };
+  // The same record markup the turntable uses (vinyl.css), for the background.
+  function pressRecord(id) {
+    const label = recordLabels[id];
+    const record = document.createElement("div");
+    record.className = "record";
+    const inner = document.createElement("div");
+    inner.className = "record-label";
+    const parts = [["label-brand", "PORTORIO RECORDS"], ["label-rule", ""], ["label-title", label.title.replace(" ", "\n")],
+      ["label-side", `SIDE ${label.side}`], ["label-number", label.number], ["label-credit", "RIO RASYHA SYADZILY"],
+      ["label-bottom", `PR—0${label.number} · ORIGINAL PRESSING`]];
+    for (const [className, text] of parts) {
+      const span = document.createElement("span");
+      span.className = className;
+      span.textContent = text;
+      inner.append(span);
+    }
+    record.append(inner);
+    return record;
+  }
+
+  // Tool logos (css/crate.css masks assets/tech/*.svg, monochrome). Tools
+  // without a logo file show their name instead.
+  const toolLogos = {
+    "laravel": "laravel", "php": "php", "mysql": "mysql", "ionic angular": "ionic", "ionic": "ionic", "angular": "angular",
+    "tailwind css": "tailwindcss", "bootstrap": "bootstrap", "javascript": "javascript", "capacitor": "capacitor",
+    "local storage": "local-storage", "android studio": "androidstudio", "unity": "unity", "c#": "csharp",
+    "pixel art": "pixel-art", "html": "html5", "css": "css3", "python": "python", "ruby": "ruby", "ruby on rails": "rails",
+    "rpg maker": "rpgmaker", "aseprite": "aseprite"
+  };
+  // One tool: its logo and name (the name is visible text, or a hover label).
+  const toolItem = (tool, className) => {
+    const name = tool.trim();
+    const item = document.createElement("li");
+    item.className = className;
+    const logo = toolLogos[name.toLowerCase()];
+    if (logo) {
+      const mark = document.createElement("span");
+      mark.className = "tech-logo";
+      mark.dataset.logo = logo;
+      mark.setAttribute("aria-hidden", "true");
+      item.append(mark);
+    } else item.classList.add("is-plain");
+    const label = document.createElement("span");
+    label.className = "tool-name";
+    label.textContent = name;
+    item.append(label);
+    return item;
+  };
+  // Desktop cards (home notes): a row of logos; names show on hover.
+  window.portorioToolRow = (tools) => {
+    const row = document.createElement("ul");
+    row.className = "tool-row";
+    row.setAttribute("aria-label", "Tools");
+    tools.forEach((tool) => row.append(toolItem(tool, "tool")));
+    return row;
+  };
+  // Detail pages (desktop): the tools grouped by area, like the old Tech Stack
+  // cards. `groups` is [[area, [tools]], ...].
+  window.portorioStack = (groups) => {
+    const stack = document.createElement("div");
+    stack.className = "stack-card";
+    const label = document.createElement("div");
+    label.className = "sidebar-label";
+    label.textContent = "Stack";
+    stack.append(label);
+    groups.forEach(([area, tools], index) => {
+      const group = document.createElement("div");
+      group.className = "stack-group";
+      const heading = document.createElement("h4");
+      heading.textContent = `${String(index + 1).padStart(2, "0")} / ${area}`;
+      const list = document.createElement("ul");
+      tools.forEach((tool) => list.append(toolItem(tool, "stack-tag")));
+      group.append(heading, list);
+      stack.append(group);
+    });
+    return stack;
+  };
+
+  // The compact footer player (desktop): the page's own playback controls dock
+  // between the record caption and Mute / Eject, with one Play/Pause toggle.
+  // Home docks its deck panel (and index.js runs the crate around it); detail
+  // pages dock their Play/Stop block and show their record in the background.
+  function mountFooterPlayer(engine, { eject }) {
+    const footer = document.querySelector(".footer");
+    const player = document.getElementById("footer-player");
+    const mute = document.getElementById("player-mute");
+    const panel = document.querySelector(".deck-panel") || document.getElementById("detail-playback");
+    if (!footer || !player || !mute || !panel) return () => { };
+    const lifetime = new AbortController();
+    const listen = (target, type, callback) => target?.addEventListener(type, callback, { signal: lifetime.signal });
+    const detail = panel.id === "detail-playback";
+    const backdrop = document.getElementById("backdrop-vinyl");
+    const playButton = panel.querySelector("[data-play]");
+    const stopButton = panel.querySelector("[data-stop]");
+    const stopLabel = [stopButton.textContent, stopButton.getAttribute("aria-label")];
+    const place = document.createComment(" playback controls ");
+    panel.before(place);
+    let docked = false;
+    function showRecord() {
+      const id = engine.section;
+      if (!backdrop || !Object.hasOwn(recordLabels, id)) return;
+      const label = recordLabels[id];
+      document.getElementById("playing-side").textContent = `Side ${label.side} · Record ${label.number}`;
+      document.getElementById("playing-title").textContent = label.title;
+      backdrop.querySelector(".backdrop-spin").replaceChildren(pressRecord(id));
+      backdrop.dataset.record = id;
+      backdrop.hidden = false;
+      // Already in place on arrival: no fade, so a page change can glide it.
+      backdrop.style.transition = "none";
+      backdrop.classList.add("is-right", "is-on");
+      requestAnimationFrame(() => requestAnimationFrame(() => { backdrop.style.transition = ""; }));
+    }
+    function dock() {
+      if (docked) return;
+      docked = true;
+      mute.before(panel);
+      stopButton.textContent = "❚❚ Pause";
+      stopButton.setAttribute("aria-label", "Pause record");
+      player.hidden = false;
+      if (detail) {
+        // A detail page is always "on the turntable": the player stays.
+        footer.dataset.deck = "playing";
+        showRecord();
+      }
+    }
+    function undock() {
+      if (!docked) return;
+      docked = false;
+      place.after(panel);
+      [stopButton.textContent] = stopLabel;
+      stopButton.setAttribute("aria-label", stopLabel[1]);
+      player.hidden = true;
+      if (detail) {
+        delete footer.dataset.deck;
+        backdrop?.classList.remove("is-on");
+        if (backdrop) backdrop.hidden = true;
+      }
+    }
+    const sync = () => { if (crateView.matches) dock(); else undock(); };
+    // Keep keyboard focus on the toggle when its other half takes over.
+    listen(engine, "change", () => {
+      const focused = document.activeElement;
+      if ((focused === playButton || focused === stopButton) && !focused.offsetParent) {
+        (focused === playButton ? stopButton : playButton).focus({ preventScroll: true });
+      }
+    });
+    const syncMute = () => {
+      mute.setAttribute("aria-pressed", String(engine.muted));
+      mute.textContent = engine.muted ? "Unmute" : "Mute";
+    };
+    listen(mute, "click", () => engine.setMuted(!engine.muted));
+    listen(engine, "change", syncMute);
+    // Eject on a detail page: back to the crate, then the home page's own eject.
+    if (detail) {
+      listen(player.querySelector("[data-eject]"), "click", (event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        eject();
+      });
+    }
+    listen(crateView, "change", sync);
+    sync();
+    syncMute();
+    return () => lifetime.abort();
+  }
 
   function mountControls(engine) {
     const lifetime = new AbortController();
@@ -411,6 +587,7 @@
     let disposePage = () => { };
     let disposeControls = () => { };
     let disposeCredits = () => { };
+    let disposePlayer = () => { };
     let navigation = 0;
     let request;
     let current = new URL(location.href);
@@ -420,6 +597,28 @@
     // Both detail pages share one stylesheet set.
     const styleKey = (key) => key === "home" ? "home" : "detail";
     stylesheetSets.set(styleKey(pageKey(current)), [...document.querySelectorAll('link[rel="stylesheet"]')].filter((link) => !sharedStyles.test(link.href)));
+
+    // Detail page → detail page (e.g. Technovision → Proculus): the back link
+    // returns the way you came ("← Technovision") instead of to the record.
+    // Arriving from the home page (or a fresh load) starts over.
+    const trail = [];
+    const isDetailPage = (url) => isDetail(url) || isExperience(url);
+    const samePage = (a, b) => a.pathname === b.pathname && a.search === b.search;
+    function followTrail(from, to) {
+      if (!isDetailPage(from) || !isDetailPage(to)) { trail.length = 0; return; }
+      if (samePage(from, to)) return;
+      const top = trail.at(-1);
+      if (top && samePage(new URL(top.url), to)) trail.pop();
+      else trail.push({ url: from.href, title: document.querySelector("h1")?.textContent.trim() || "Back" });
+    }
+    function showTrail() {
+      const top = trail.at(-1);
+      const back = document.querySelector(".back-button");
+      const label = back?.querySelector(".back-label");
+      if (!top || !label) return;
+      back.href = top.url;
+      label.textContent = top.title;
+    }
 
     function mount() {
       const here = new URL(location.href);
@@ -432,9 +631,19 @@
         window.mountPortorioExperience();
         disposePage = () => { };
       } else disposePage = window.mountPortorioHome();
+      showTrail();
+      disposePlayer = mountFooterPlayer(engine, { eject: ejectToCrate });
       disposeControls = mountControls(engine);
       disposeCredits = mountCredits(engine);
       syncThemeToggles();
+    }
+    // Eject from a detail page: return to this record in the crate (the
+    // background record glides back), then run the home page's normal eject.
+    async function ejectToCrate() {
+      const section = engine.section;
+      await navigate(new URL(`index.html#${section}`, base));
+      if (!isHome(current) || location.hash !== `#${section}`) return;
+      document.querySelector(".footer-player [data-eject]")?.click();
     }
     async function navigate(url, push = true) {
       const token = ++navigation;
@@ -478,21 +687,35 @@
         if (token !== navigation) return;
         const body = document.importNode(template.body, true);
         body.querySelectorAll("script").forEach((script) => script.remove());
-        disposeCredits();
-        disposeControls();
-        disposePage();
-        if (push) history.pushState(null, "", url);
-        current = url;
-        for (const [name, links] of stylesheetSets) links.forEach((link) => { link.media = name === styles ? "all" : "not all"; });
-        document.body.replaceWith(body);
-        document.title = template.title;
-        const description = document.querySelector('meta[name="description"]');
-        if (description) description.content = template.querySelector('meta[name="description"]')?.content || "";
-        mount();
-        window.scrollTo({ top: 0, behavior: "instant" });
+        const swap = () => {
+          disposeCredits();
+          disposeControls();
+          disposePlayer();
+          disposePage();
+          if (push) history.pushState(null, "", url);
+          followTrail(current, url);
+          current = url;
+          for (const [name, links] of stylesheetSets) links.forEach((link) => { link.media = name === styles ? "all" : "not all"; });
+          document.body.replaceWith(body);
+          document.title = template.title;
+          const description = document.querySelector('meta[name="description"]');
+          if (description) description.content = template.querySelector('meta[name="description"]')?.content || "";
+          mount();
+          window.scrollTo({ top: 0, behavior: "instant" });
+        };
+        // Desktop: the background record glides between the home page (left
+        // edge) and a detail page (right edge). Elsewhere the page just swaps.
+        const glide = typeof document.startViewTransition === "function" && crateView.matches && !reducedMotion.matches &&
+          !document.hidden && document.querySelector(".backdrop-vinyl.is-on");
+        const transition = glide ? document.startViewTransition(swap) : null;
+        // A skipped animation (e.g. the window resized) still swaps the page.
+        transition?.ready.catch(() => { });
+        if (transition) await transition.updateCallbackDone;
+        else swap();
         const heading = isDetail(url) || isExperience(url) ? document.querySelector("h1") : document.querySelector(".record-panel:not([hidden]) h2");
         heading?.setAttribute("tabindex", "-1");
         heading?.focus({ preventScroll: true });
+        await transition?.finished.catch(() => { });
       } catch (error) {
         if (token !== navigation || error.name === "AbortError") return;
         // Keep the live audio and current page; offer a deliberate full reload.
@@ -532,7 +755,7 @@
     });
     window.addEventListener("pagehide", (event) => {
       if (event.persisted) engine.stop();
-      else { disposeCredits(); disposeControls(); disposePage(); engine.destroy(); }
+      else { disposeCredits(); disposeControls(); disposePlayer(); disposePage(); engine.destroy(); }
     });
     mount();
   }
